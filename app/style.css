@@ -244,3 +244,30 @@ body.dragging.rij{cursor:row-resize}
 .meer summary::-webkit-details-marker{display:none}
 .meer .menu{position:absolute;right:0;top:40px;z-index:5;display:flex;flex-direction:column;align-items:stretch;min-width:220px;background:#fff;border:1px solid #D8DEE6;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px}
 .meer .menu .btn{justify-content:flex-start;color:#18202B;font-weight:500}
+
+/* Klembord (v0.10) */
+.kb-knop{min-height:36px;padding:0 10px;font-size:13px}
+.kb-knop svg{width:18px;height:18px}
+.kb-tel{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#2456C8;color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.klembord{background:#fff;border-bottom:1px solid #D8DEE6;padding:8px 20px 12px;display:flex;flex-direction:column;gap:8px}
+.klembord.over{background:#F0F4FC;outline:2px dashed #2456C8;outline-offset:-4px}
+.kb-kop{display:flex;align-items:center;gap:12px}
+.kb-kop .small{flex:1;color:#4A5361}
+.kb-kop .btn{min-height:32px;font-size:13px}
+.kb-kop .icon{width:32px;height:32px}
+.kb-lijst{list-style:none;margin:0;padding:2px 2px 4px;display:flex;gap:10px;overflow-x:auto}
+.kb-item{flex:0 0 280px;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #D8DEE6;border-radius:10px;background:#F9FAFC;cursor:grab;transition:box-shadow .2s,border-color .2s}
+.kb-item:hover{border-color:#2456C8;background:#fff}
+.kb-item.nieuw{border-color:#2456C8;box-shadow:0 0 0 3px #BFD0F5}
+.kb-boven{display:flex;gap:10px;align-items:center;min-width:0}
+.kb-soort{flex:0 0 40px;height:40px;border-radius:8px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;letter-spacing:.03em}
+.kb-tekst{flex:1;min-width:0;display:flex;flex-direction:column}
+.kb-naam{all:unset;cursor:pointer;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-naam:hover,.kb-naam:focus-visible{color:#2456C8;text-decoration:underline}
+.kb-tekst .small{color:#4A5361;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-onder{display:flex;align-items:center;gap:4px}
+.kb-ruimte{flex:1}
+.kb-actie{min-height:30px;padding:0 8px;font-size:12px}
+.kb-i{width:30px;height:30px}
+.kb-i svg{width:17px;height:17px}
+.kb-i.gedaan{color:#0061FE}

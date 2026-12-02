@@ -350,10 +350,10 @@ function toast(tekst, fout) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
-async function naarGrootboek(d) {
-  if (!S.gbAuto || !window.hoekje || !window.hoekje.pdfBase64) return;
+async function naarGrootboek(d, handmatig) {
+  if ((!S.gbAuto && !handmatig) || !window.hoekje || !window.hoekje.pdfBase64) return;
   ensureLoaded('gb');
-  const b64 = await window.hoekje.pdfBase64(d.pad);
+  const b64 = handmatig && window.hoekje.kbPdf64 ? await window.hoekje.kbPdf64(d.pad) : await window.hoekje.pdfBase64(d.pad);
   if (!b64) return;
   for (let i = 0; i < 30; i++) {
     const wv = $('#gbMini webview');
@@ -368,7 +368,7 @@ async function naarGrootboek(d) {
   }
   toast(d.naam + ' kon niet in de Grootboek Sorteerder worden geopend. Vernieuw de Grootboek Sorteerder en probeer het opnieuw.', true);
 }
-if (window.hoekje && window.hoekje.opPdfGedownload) window.hoekje.opPdfGedownload(naarGrootboek);
+if (window.hoekje && window.hoekje.opPdfGedownload) window.hoekje.opPdfGedownload((d) => naarGrootboek(d));
 
 /* ---------- Rekenmachine ---------- */
 const calc = { cur: '0', acc: null, op: null, fresh: true };

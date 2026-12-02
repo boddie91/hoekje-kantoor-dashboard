@@ -79,13 +79,21 @@ slepen of "Pdf koppelen", "Gevonden facturen in een map zetten" (kopie naar Down
 (Outlook-vak op het overzicht). To-do: ontbrekende facturen + concept-mails nakijken. Reservekopie: `negeer` en `adres` gaan mee.
 Ondertekening: Instellingen › Naam onder concept-mails (anders de rekeninghouder).
 
+**Klembord (v0.10, `app/klembord.js`)**: brede balk onder de kopbalk, knop "Klembord (n)" om in/uit te klappen. Elke voltooide
+download (`download-klaar` uit `will-download`) komt er vanzelf bovenaan op; bestanden uit Verkenner kun je erop slepen.
+Per kaart: slepen (`kb-sleep` → startDrag), dubbelklik/naam = openen (geen uitvoerbare bestanden), kopiëren als bestand
+(`FileNameW` op het Windows-klembord, plakken met Ctrl+V), opslaan in Dropbox (opslaanvenster in `<Dropbox>\Hoekje kantoor`),
+toon in map, weghalen (alleen van het klembord). Slimme knoppen: CSV → "Facturen zoeken" (Transacties koppelen), pdf →
+"Grootboek" / "Betalen". Max. 30 items in `localStorage` `hoekje-kantoor-klembord`; verdwenen bestanden vallen er bij het
+starten af. Losse drops buiten een sleepvak worden genegeerd (anders opent het venster het bestand).
+
 ## Nog te bouwen (stand 2-12-2026, in deze volgorde)
 1. ~~Transacties koppelen + concept-mails~~ (v0.9, getest met de oktober-CSV en nagebootste mails; nog niet met de echte mailbox).
    Ideeën daarna: Rabobank-pdf-afschrift i.p.v. CSV; e-mailadres op internet zoeken; één betaling voor meerdere facturen.
 2. Facturenoverzicht met status per factuur (ontvangen, gesorteerd, in Dropbox, betaald, op afschrift) + controle tegen het afschrift.
 3. Teller op de €-knop voor facturen die deze week vervallen.
 4. Facturen archiveren in Dropbox per kwartaal.
-5. Klembord (wens 25-11): **brede balk bovenaan** met per item slepen, kopiëren, verwijderen en opslaan in Dropbox.
+5. ~~Klembord~~ (v0.10).
 6. Alle Windows-meldingen dempen zolang de app open is.
 7. Later/optioneel: koppeling met Exact Online; instellingen naar Supabase.
 Geparkeerd (25-11, "nog suboptimaal"): post-its en gekleurde tabs op het overzicht.

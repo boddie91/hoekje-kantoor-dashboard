@@ -17,9 +17,23 @@
           Er is een nieuwe versie van het dashboard
           <button class="btn primary" id="restartBtn">Opnieuw starten</button>
         </span>
+        <button class="btn kb-knop" id="kbKnop" aria-expanded="false" aria-controls="klembord" title="Klembord tonen of verbergen">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>
+          Klembord <span class="kb-tel" id="kbTel">0</span>
+        </button>
         <span class="hint" id="topHint">Meldingen van websites in het dashboard staan uit</span>
       </div>
     </header>
+
+    <section class="klembord" id="klembord" aria-label="Klembord" hidden>
+      <div class="kb-kop">
+        <strong>Klembord</strong>
+        <span class="small">Downloads verschijnen hier vanzelf. Sleep een bestand waar je het nodig hebt, of sleep zelf bestanden hierheen.</span>
+        <button class="btn ghost" id="kbLeeg">Alles weghalen</button>
+        <button class="icon" id="kbDicht" aria-label="Klembord inklappen" title="Inklappen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      </div>
+      <ul class="kb-lijst" id="kbLijst"></ul>
+    </section>
 
     <!-- OVERZICHT -->
     <section class="view active" id="view-overzicht" aria-label="Overzicht">
@@ -339,6 +353,7 @@
 <script src="app.js"></script>
 <script src="betalen.js"></script>
 <script src="transacties.js"></script>
+<script src="klembord.js"></script>
 <script src="todo.js"></script>
 </body>
 </html>

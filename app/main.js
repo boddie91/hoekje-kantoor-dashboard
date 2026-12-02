@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, shell, ipcMain, net, dialog, nativeImage, safeStorage } = require('electron');
+const { app, BrowserWindow, session, shell, ipcMain, net, dialog, nativeImage, safeStorage, clipboard } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
@@ -390,6 +390,40 @@ ipcMain.handle('kopieer-facturen', (e, map, items) => {
   } catch (err) { return { fout: err.message }; }
 });
 
+/* ---------- Klembord (v0.10): downloads en bestanden bovenaan het dashboard ---------- */
+const GEVAARLIJK = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|jar|reg|cpl|msc|pif)$/i;
+const bestaandBestand = (p) => { try { return typeof p === 'string' && path.isAbsolute(p) && fs.statSync(p).isFile(); } catch (e) { return false; } };
+ipcMain.handle('kb-bestaat', (e, paden) => (Array.isArray(paden) ? paden.filter(bestaandBestand) : []));
+ipcMain.on('kb-sleep', (e, p) => {
+  if (!bestaandBestand(p)) return;
+  e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, 'icon.ico')).resize({ width: 32, height: 32 }) });
+});
+ipcMain.handle('kb-kopieer', (e, p) => {
+  if (!bestaandBestand(p)) return false;
+  // Windows: als bestand op het klembord, zodat je het met Ctrl+V in een map of mail plakt.
+  if (process.platform === 'win32') clipboard.writeBuffer('FileNameW', Buffer.from(path.resolve(p) + '\0', 'ucs2'));
+  else clipboard.writeText(p);
+  return true;
+});
+ipcMain.handle('kb-dropbox', async (e, p) => {
+  if (!bestaandBestand(p)) return { fout: 'Het bestand bestaat niet meer.' };
+  const db = dropboxMap();
+  const map = db ? path.join(db, 'Hoekje kantoor') : app.getPath('documents');
+  try { fs.mkdirSync(map, { recursive: true }); } catch (err) {}
+  const r = await dialog.showSaveDialog(win, { title: db ? 'Opslaan in Dropbox' : 'Opslaan (Dropbox niet gevonden)', defaultPath: path.join(map, path.basename(p)), buttonLabel: 'Opslaan' });
+  if (r.canceled || !r.filePath) return { geannuleerd: true };
+  fs.copyFileSync(p, r.filePath);
+  log('klembord: opgeslagen', path.basename(r.filePath));
+  return { pad: r.filePath, dropbox: !!(db && path.resolve(r.filePath).startsWith(path.resolve(db))) };
+});
+ipcMain.on('kb-open', (e, p) => { if (bestaandBestand(p) && !GEVAARLIJK.test(p)) shell.openPath(p); });
+ipcMain.on('kb-toon', (e, p) => { if (bestaandBestand(p)) shell.showItemInFolder(p); });
+ipcMain.handle('kb-lees', (e, p) => {
+  if (!bestaandBestand(p) || !/\.(csv|txt)$/i.test(p) || fs.statSync(p).size > 5e6) return null;
+  return fs.readFileSync(p);
+});
+ipcMain.handle('kb-pdf64', (e, p) => (bestaandBestand(p) && /\.pdf$/i.test(p) && fs.statSync(p).size < 30e6 ? fs.readFileSync(p).toString('base64') : null));
+
 /* ---------- Reservekopie van de boekingsregels in Dropbox ---------- */
 function dropboxMap() {
   try {
@@ -485,6 +519,11 @@ app.whenReady().then(() => {
     try { bron = wc ? wc.getURL() : ''; } catch (e) {}
     item.once('done', (e, state) => {
       log('download', state, path.basename(p), short(bron));
+      if (state === 'completed' && win && !win.isDestroyed()) {
+        let host = '';
+        try { host = new URL(bron).hostname.replace(/^www\./, ''); } catch (err) {}
+        win.webContents.send('download-klaar', { pad: p, naam: path.basename(p), grootte: item.getTotalBytes(), bron: host, tijd: Date.now() });
+      }
       if (state === 'completed' && /\.pdf$/i.test(p) && /outlook\.(live|office|office365)\.com/i.test(bron) && win && !win.isDestroyed()) {
         win.webContents.send('pdf-gedownload', { pad: p, naam: path.basename(p) });
       }
