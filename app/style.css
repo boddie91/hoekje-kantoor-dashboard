@@ -271,3 +271,10 @@ body.dragging.rij{cursor:row-resize}
 .kb-i{width:30px;height:30px}
 .kb-i svg{width:17px;height:17px}
 .kb-i.gedaan{color:#0061FE}
+.bijna{margin-top:6px;font-size:12px}
+.bijna summary{cursor:pointer;color:#2456C8;font-weight:600}
+.bijna ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.bijna li{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid #E4E8EE;border-radius:6px;background:#fff}
+.bijna .bt{flex:1;min-width:0;display:flex;flex-direction:column;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bijna .bt .small{color:#4A5361}
+.bijna .btn{min-height:28px;padding:0 8px;font-size:12px}

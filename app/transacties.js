@@ -4,12 +4,14 @@
    ontbrekende facturen opvragen met een concept-mail in Concepten. Het dashboard verstuurt nooit zelf mail. */
 
 const TX_STORE = 'hoekje-kantoor-transacties';
-function txLeeg() { return { rijen: [], index: {}, negeer: {}, adres: {}, afzenders: {}, maand: '' }; }
+function txLeeg() { return { rijen: [], index: {}, negeer: {}, adres: {}, afzenders: {}, maand: '', mails: [], tekstBedragen: {} }; }
 function txLoad() {
   try { return Object.assign(txLeeg(), JSON.parse(localStorage.getItem(TX_STORE) || '{}')); }
   catch (e) { return txLeeg(); }
 }
 let TX = txLoad();
+// v0.11: bedragen worden beter gelezen, dus de pdf's één keer opnieuw lezen.
+if (!TX.v011) { TX.index = {}; TX.v011 = true; }
 function txSave() {
   try { localStorage.setItem(TX_STORE, JSON.stringify(TX)); }
   catch (e) { TX.index = {}; try { localStorage.setItem(TX_STORE, JSON.stringify(TX)); } catch (e2) {} } // vol: leescache weggooien
@@ -117,9 +119,11 @@ function pdfTokens(tekst) {
   }
   return [...set];
 }
+// Ook bedragen zonder punt voor de duizendtallen (1725,26) volledig lezen.
+const TX_BEDRAG_RE = BEDRAG_RE;
 function pdfBedragen(tekst) {
   const set = new Set();
-  for (const m of tekst.matchAll(BEDRAG_RE)) { const b = Math.abs(parseBedrag(m[0])); if (b > 0) set.add(b); if (set.size >= 40) break; }
+  for (const m of tekst.matchAll(TX_BEDRAG_RE)) { const b = Math.abs(parseBedrag(m[0])); if (b > 0) set.add(b); if (set.size >= 40) break; }
   return [...set];
 }
 function bedragTeksten(b) {
@@ -166,6 +170,8 @@ async function txZoek() {
     for (const [k, v] of Object.entries(TX.index)) if (new Date(v.datum) < grens) delete TX.index[k];
 
     koppel(rijen, res.mails, eigen);
+    bewaarMails(rijen, res.mails, eigen);
+    await zoekInMailtekst(rijen);
     for (const r of rijen) r.gezocht = true;
     TX.laatsteZoek = Date.now();
     txSave();
@@ -195,20 +201,32 @@ function koppel(rijen, mails, eigen) {
       if (Math.abs((v.bedrag || 0) - r.bedrag) < 0.005) { s += 50; bedr = true; }
       else if ((v.bedragen || []).some((b) => Math.abs(b - r.bedrag) < 0.005)) { s += 40; bedr = true; }
       const vn = alnum(v.nummer);
+      let tok = false;
       if (vn.length >= 4 && omsN.includes(vn)) { s += 60; nr = true; }
-      else if (omsTok.some((x) => (v.tokens || []).includes(x))) s += 25;
-      if (!bedr && !nr) continue;
-      if (r.iban && (v.ibans || []).includes(r.iban)) s += 30;
-      if (naamPast(r.naam, [v.van, v.fnaam], v.vanAdres)) s += 20;
+      else if (omsTok.some((x) => (v.tokens || []).includes(x))) { s += 25; tok = true; }
+      const iban = !!(r.iban && (v.ibans || []).includes(r.iban));
+      const naam = naamPast(r.naam, [v.van, v.fnaam], v.vanAdres);
+      // Een kenmerk uit de omschrijving dat op de pdf staat, van dezelfde leverancier: ter controle voorleggen.
+      if (!bedr && !nr && !(tok && (iban || naam))) continue;
+      if (iban) s += 30;
+      if (naam) s += 20;
+      if (!bedr && !nr) s = Math.min(s, 60);
       s += Math.max(0, 5 - Math.abs(dt) / 14);
       if (s >= 50) paren.push({ r, s, bedr, k: 'p:' + v.sleutel, f: { soort: 'pdf', sleutel: v.sleutel, pad: v.pad, bestand: v.bestand, van: v.van, vanAdres: v.vanAdres, datum: v.datum, link: v.link, nummer: v.nummer, onderwerp: v.onderwerp } });
     }
     // Facturen zonder pdf (bijv. webshops en abonnementen): de mail zelf.
     for (const m of mails) {
-      if (m.pdfs.length || !m.vanAdres || m.vanAdres.toLowerCase() === eigen || nee.includes('m:' + m.id)) continue;
+      if (!m.vanAdres || m.vanAdres.toLowerCase() === eigen || nee.includes('m:' + m.id)) continue;
       const dt = dagenTussen(m.datum, r.datum);
-      if (dt < -45 || dt > 21 || !naamPast(r.naam, [m.van], m.vanAdres)) continue;
+      if (dt < -70 || dt > 21 || !naamPast(r.naam, [m.van], m.vanAdres)) continue;
       const tekst = m.onderwerp + ' ' + m.preview;
+      // Factuurnummer uit de omschrijving in het onderwerp van een mail van dezelfde leverancier.
+      if (omsTok.some((x) => alnum(tekst).includes(x))) {
+        const f = factuurUitMail({ ...m, pdfs: m.pdfs.map((x) => x.sleutel) });
+        if (!nee.includes(f.sleutel)) paren.push({ r, s: 75 + Math.max(0, 5 - Math.abs(dt) / 14), bedr: false, k: (f.soort === 'pdf' ? 'p:' : 'm:') + f.sleutel, f });
+        continue;
+      }
+      if (m.pdfs.length || dt < -45) continue;
       let s = 0;
       if (bedragTeksten(r.bedrag).some((b) => tekst.includes(b))) s = 70;
       else if (/factuur|invoice|nota|rekening|bestelling|order|receipt|ontvangstbewijs|betaling|betaalbewijs|bevestiging/i.test(m.onderwerp)) s = 45;
@@ -228,6 +246,55 @@ function koppel(rijen, mails, eigen) {
     else p.r.kandidaat = p.f;
   }
 }
+/* Mails van de leveranciers bewaren (voor "Mails van deze leverancier" en het zoeken in de mailtekst). */
+function bewaarMails(rijen, mails, eigen) {
+  const kaart = new Map((TX.mails || []).map((m) => [m.id, m]));
+  for (const m of mails) {
+    if (!m.vanAdres || m.vanAdres.toLowerCase() === eigen) continue;
+    if (!rijen.some((r) => naamPast(r.naam, [m.van], m.vanAdres))) continue;
+    kaart.set(m.id, { id: m.id, van: m.van, vanAdres: m.vanAdres, datum: m.datum, onderwerp: m.onderwerp, link: m.link, pdfs: m.pdfs.map((p) => p.sleutel) });
+  }
+  TX.mails = [...kaart.values()].sort((a, b) => String(b.datum).localeCompare(String(a.datum))).slice(0, 1500);
+}
+function mailsVan(r, van = -70, tot = 21) {
+  return (TX.mails || []).filter((m) => { const dt = dagenTussen(m.datum, r.datum); return dt >= van && dt <= tot && naamPast(r.naam, [m.van], m.vanAdres); })
+    .sort((a, b) => Math.abs(dagenTussen(a.datum, r.datum)) - Math.abs(dagenTussen(b.datum, r.datum)));
+}
+// Facturen die in de mail zelf staan (geen pdf, of een link naar een portaal): het bedrag in de volledige mailtekst zoeken.
+async function zoekInMailtekst(rijen) {
+  const open = rijen.filter((r) => !r.factuur);
+  const nodig = [];
+  for (const r of open) for (const m of mailsVan(r, -45, 21).slice(0, 4)) if (!(m.id in TX.tekstBedragen) && !nodig.includes(m.id)) nodig.push(m.id);
+  let n = 0;
+  for (const id of nodig.slice(0, 120)) {
+    if (++n % 5 === 1) txMsg(`Mailteksten doorzoeken: ${n} van ${Math.min(nodig.length, 120)}…`);
+    const t = await api.mailTekst(id);
+    if (!t.fout) TX.tekstBedragen[id] = pdfBedragen(t.tekst || '').slice(0, 25);
+  }
+  const ids = new Set((TX.mails || []).map((m) => m.id));
+  for (const k of Object.keys(TX.tekstBedragen)) if (!ids.has(k)) delete TX.tekstBedragen[k];
+  const gebruikt = new Set(TX.rijen.filter((r) => r.factuur && r.factuur.soort === 'mail').map((r) => r.factuur.sleutel));
+  for (const r of open) {
+    const m = mailsVan(r, -45, 21).find((x) => !gebruikt.has(x.id) && (TX.tekstBedragen[x.id] || []).some((b) => Math.abs(b - r.bedrag) < 0.005));
+    if (!m) continue;
+    gebruikt.add(m.id);
+    r.factuur = { soort: 'mail', sleutel: m.id, van: m.van, vanAdres: m.vanAdres, datum: m.datum, link: m.link, onderwerp: m.onderwerp };
+    r.kandidaat = null;
+    leerAdres(r, m.vanAdres);
+  }
+}
+function factuurUitMail(m) {
+  const v = m.pdfs && m.pdfs.length ? TX.index[m.pdfs[0]] : null;
+  if (v) return { soort: 'pdf', sleutel: m.pdfs[0], pad: v.pad, bestand: v.bestand, van: m.van, vanAdres: m.vanAdres, datum: m.datum, link: m.link, nummer: v.nummer, onderwerp: m.onderwerp };
+  return { soort: 'mail', sleutel: m.id, van: m.van, vanAdres: m.vanAdres, datum: m.datum, link: m.link, onderwerp: m.onderwerp };
+}
+function mailBedragTekst(m) {
+  const v = m.pdfs && m.pdfs.length ? TX.index[m.pdfs[0]] : null;
+  if (v && v.bedrag) return euro(v.bedrag);
+  const b = TX.tekstBedragen[m.id];
+  return b && b.length ? b.slice(0, 3).map(euro).join(', ') : '';
+}
+
 function leerAdres(r, adres) { if (adres && !isNoreply(adres)) TX.adres[txKey(r)] = adres; }
 
 /* ---------- E-mailadres van de leverancier ---------- */
@@ -349,6 +416,9 @@ function renderTx() {
   $('#txAllesOpvragen').disabled = !teVragen.length;
   $('#txAllesOpvragen').textContent = teVragen.length ? `Concept-mails maken voor ontbrekende facturen (${teVragen.length})` : 'Concept-mails maken voor ontbrekende facturen';
   $('#txMap').disabled = !lijst.some((r) => r.factuur && r.factuur.soort === 'pdf');
+  const teDrukken = printItems();
+  $('#txPrint').disabled = !teDrukken.length;
+  $('#txPrint').textContent = teDrukken.length ? `Alles afdrukken (${teDrukken.length})` : 'Alles afdrukken';
   $('#txZoek').disabled = txBezig || !TX.rijen.length;
   renderNegeer();
 }
@@ -391,6 +461,16 @@ function txRij(r) {
       inp.onchange = () => { r.aan = inp.value.trim(); if (r.aan) TX.adres[txKey(r)] = r.aan; txSave(); };
       factuurCel.append(el('div', { class: 'mailrij' }, inp, knop(s === 'opgevraagd' ? 'Opnieuw opvragen' : 'Opvragen', () => { r.aan = inp.value.trim(); maakConcepten([r]); }, 'btn primary')));
       if (!r.aan && a.bron) factuurCel.append(el('div', { class: 'sub' + (isNoreply(a.adres) ? ' bad' : '') }, a.bron));
+      const bijna = mailsVan(r).slice(0, 5);
+      if (bijna.length) {
+        factuurCel.append(el('details', { class: 'bijna' },
+          el('summary', {}, `Mails van deze leverancier rond die datum (${bijna.length})`),
+          el('ul', {}, ...bijna.map((m) => el('li', {},
+            el('span', { class: 'bt' }, (m.pdfs && m.pdfs.length ? '📎 ' : '✉ ') + (m.onderwerp || '(geen onderwerp)'),
+              el('span', { class: 'small' }, [new Date(m.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }), mailBedragTekst(m)].filter(Boolean).join(' · '))),
+            m.link ? knop('Bekijken', () => openInOutlook(m.link), 'btn ghost') : null,
+            knop('Dit is hem', () => { r.factuur = factuurUitMail(m); r.kandidaat = null; leerAdres(r, m.vanAdres); her(); }))))));
+      }
     }
     acts.append(knop('Pdf koppelen', async () => { const p = await api.kiesPdfs(); if (p[0]) koppelPdf(r, p[0]); }),
       el('details', { class: 'meer' }, el('summary', { class: 'btn ghost', 'aria-label': 'Meer acties voor ' + r.naam }, 'Meer ▾'),
@@ -448,6 +528,32 @@ function renderNegeer() {
   }
 }
 
+/* ---------- Alle gevonden facturen in één pdf om af te drukken ---------- */
+function printItems() {
+  const gezien = new Set();
+  const uit = [];
+  for (const r of maandRijen().filter((x) => x.factuur && !x.afgehandeld).sort((a, b) => a.datum.localeCompare(b.datum) || a.naam.localeCompare(b.naam))) {
+    const f = r.factuur;
+    const k = f.soort === 'pdf' ? f.pad : 'm:' + f.sleutel;
+    if (gezien.has(k)) continue; // bijv. één factuur in twee termijnen betaald
+    gezien.add(k);
+    uit.push(f.soort === 'pdf' ? { pad: f.pad, label: r.naam } : { mailId: f.sleutel, label: r.naam });
+  }
+  return uit;
+}
+async function txAfdrukken() {
+  const items = printItems();
+  if (!items.length) return;
+  const knopEl = $('#txPrint');
+  knopEl.disabled = true;
+  txMsg(`${items.length} facturen samenvoegen tot één pdf…`);
+  const res = await api.facturenPdf(items, 'Facturen ' + (TX.maand ? maandNaam(TX.maand) : 'transacties'));
+  knopEl.disabled = false;
+  if (res.fout) { txMsg('Samenvoegen lukte niet: ' + res.fout, true); return; }
+  txMsg(`${res.aantal} facturen staan in één pdf (${res.pad.split(/[\\/]/).pop()}, in Downloads). Hij gaat nu open: druk af met Ctrl+P.` +
+    (res.mislukt.length ? ` Niet gelukt: ${res.mislukt.join(', ')}.` : ''), res.mislukt.length > 0);
+}
+
 /* ---------- CSV binnenhalen ---------- */
 async function txCsv(file) {
   const tekst = await leesBestandTekst(file);
@@ -483,6 +589,7 @@ function initTransacties() {
   $('#txMaand').onchange = (e) => { TX.maand = e.target.value; txSave(); renderTx(); };
   $('#txAllesOpvragen').onclick = () => maakConcepten(maandRijen().filter((r) => txStatus(r) === 'ontbreekt'));
   $('#txConcepten').onclick = () => openInOutlook(CONCEPTEN_URL);
+  $('#txPrint').onclick = () => txAfdrukken();
   $('#txMap').onclick = async () => {
     const items = maandRijen().filter((r) => r.factuur && r.factuur.soort === 'pdf').map((r) => ({
       pad: r.factuur.pad,

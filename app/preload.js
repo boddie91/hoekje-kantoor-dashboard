@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('hoekje', {
   mailFacturen: (dagen) => ipcRenderer.invoke('mail-facturen', dagen),
   mailPeriode: (van, tot) => ipcRenderer.invoke('mail-periode', van, tot),
   opMailVoortgang: (cb) => ipcRenderer.on('mail-voortgang', (e, d) => cb(d)),
+  mailTekst: (id) => ipcRenderer.invoke('mail-tekst', id),
+  facturenPdf: (items, naam) => ipcRenderer.invoke('facturen-pdf', items, naam),
   mailConcept: (d) => ipcRenderer.invoke('mail-concept', d),
   opDownload: (cb) => ipcRenderer.on('download-klaar', (e, d) => cb(d)),
   kbBestaat: (paden) => ipcRenderer.invoke('kb-bestaat', paden),

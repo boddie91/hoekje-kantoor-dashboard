@@ -100,7 +100,8 @@ function naLabel(tekst, labels, lengte = 70) {
   }
   return null;
 }
-const BEDRAG_RE = /-?€?\s?-?\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)|-?€?\s?-?\d+\.\d{2}(?!\d)/g;
+// Hele bedragen, ook zonder duizendtalpunt (1725,26 werd eerder als 725,26 gelezen).
+const BEDRAG_RE = /-?€?\s?-?(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)|-?€?\s?-?(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?![\d,]|\.\d)/g;
 
 function zoekBedrag(lines) {
   const SOORTEN = [

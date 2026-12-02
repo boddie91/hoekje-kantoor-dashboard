@@ -210,6 +210,7 @@ async function graph(pad, opts = {}) {
   const url = pad.startsWith('https://') ? pad : 'https://graph.microsoft.com/v1.0' + pad;
   const headers = { Authorization: 'Bearer ' + (await msAccess()) };
   if (opts.body) headers['Content-Type'] = 'application/json';
+  Object.assign(headers, opts.headers || {});
   const r = await net.fetch(url, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
   if (!r.ok) {
     let code = '';
@@ -345,6 +346,69 @@ ipcMain.handle('mail-periode', async (e, van, tot) => {
     return { mails: uit, eigen: ms.email || '' };
   } catch (err) {
     log('mail-periode: fout', err.message);
+    return { fout: err.message };
+  }
+});
+
+// Tekst van één mail (om het bedrag te zoeken als de factuur in de mail zelf staat).
+ipcMain.handle('mail-tekst', async (e, id) => {
+  try {
+    msLaad();
+    if (!/^[\w=+\-/]+$/.test(String(id || ''))) return { fout: 'Ongeldige mail' };
+    const m = await graph(`/me/messages/${encodeURIComponent(id)}?$select=body`, { headers: { Prefer: 'outlook.body-content-type="text"' } });
+    return { tekst: String((m.body && m.body.content) || '').slice(0, 30000) };
+  } catch (err) { return { fout: err.message }; }
+});
+
+// Een mail als pdf (voor facturen die in de mail zelf staan), via een onzichtbaar venster zonder scripts.
+const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+async function mailAlsPdf(id) {
+  const pad = path.join(MAILPDF, 'mail-' + crypto.createHash('sha1').update(id).digest('hex').slice(0, 16) + '.pdf');
+  if (fs.existsSync(pad)) return pad;
+  const m = await graph(`/me/messages/${encodeURIComponent(id)}?$select=subject,from,receivedDateTime,body`);
+  const van = m.from && m.from.emailAddress ? `${m.from.emailAddress.name || ''} &lt;${escHtml(m.from.emailAddress.address)}&gt;` : '';
+  const kop = `<div style="font:13px Segoe UI,Arial;border-bottom:1px solid #999;padding:0 0 8px;margin:0 0 12px">
+    <b>${escHtml(m.subject)}</b><br>Van: ${van}<br>Ontvangen: ${new Date(m.receivedDateTime).toLocaleString('nl-NL')}</div>`;
+  const body = m.body && m.body.contentType === 'html' ? m.body.content : `<pre style="white-space:pre-wrap;font:13px Segoe UI,Arial">${escHtml(m.body && m.body.content)}</pre>`;
+  const html = `<!doctype html><meta charset="utf-8"><body style="margin:24px">${kop}${body}</body>`;
+  const w = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { javascript: false, partition: 'mailpdf', sandbox: true } });
+  try {
+    await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    await new Promise((r) => setTimeout(r, 800)); // plaatjes laten laden
+    fs.writeFileSync(pad, await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' } }));
+  } finally { w.destroy(); }
+  return pad;
+}
+
+// Alle gevonden facturen samenvoegen tot één pdf in Downloads en die openen, om in één keer af te drukken.
+ipcMain.handle('facturen-pdf', async (e, items, naam) => {
+  try {
+    const { PDFDocument } = require('./pdf-lib.min.js');
+    const doel = await PDFDocument.create();
+    const mislukt = [];
+    let n = 0;
+    for (const it of Array.isArray(items) ? items : []) {
+      try {
+        let pad = it.pad;
+        if (it.mailId) { msLaad(); pad = await mailAlsPdf(it.mailId); }
+        if (!isPdf(pad)) throw new Error('geen pdf');
+        const bron = await PDFDocument.load(fs.readFileSync(pad), { ignoreEncryption: true });
+        const paginas = await doel.copyPages(bron, bron.getPageIndices());
+        paginas.forEach((p) => doel.addPage(p));
+        n++;
+      } catch (err) { mislukt.push(it.label || it.pad || 'mail'); log('facturen-pdf: overgeslagen', err.message); }
+    }
+    if (!n) return { fout: 'Er kon geen enkele factuur worden samengevoegd.' };
+    const dir = app.getPath('downloads');
+    const basis = String(naam || 'Facturen').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80);
+    let p = path.join(dir, basis + '.pdf');
+    for (let i = 1; fs.existsSync(p); i++) p = path.join(dir, `${basis} (${i}).pdf`);
+    fs.writeFileSync(p, await doel.save());
+    log('facturen-pdf: samengevoegd', n, 'mislukt', mislukt.length);
+    shell.openPath(p);
+    return { pad: p, aantal: n, mislukt };
+  } catch (err) {
+    log('facturen-pdf: fout', err.message);
     return { fout: err.message };
   }
 });

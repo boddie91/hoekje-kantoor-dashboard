@@ -78,6 +78,13 @@ scope (`ms.scope`), de app toont "Opnieuw koppelen". Geen Mail.Send: versturen k
 slepen of "Pdf koppelen", "Gevonden facturen in een map zetten" (kopie naar Downloads\Facturen <maand>), "Concepten openen"
 (Outlook-vak op het overzicht). To-do: ontbrekende facturen + concept-mails nakijken. Reservekopie: `negeer` en `adres` gaan mee.
 Ondertekening: Instellingen › Naam onder concept-mails (anders de rekeninghouder).
+v0.11: **Alles afdrukken** (hoofddoel): alle gevonden facturen van de maand op datumvolgorde samengevoegd tot één pdf in
+Downloads (`facturen-pdf`, pdf-lib 1.17.1 in `app/pdf-lib.min.js`); facturen die in een mail zelf staan worden eerst een pdf
+via een onzichtbaar venster zonder scripts (`printToPDF`). Herkenning verruimd: factuurnummer uit de omschrijving in het
+onderwerp van een mail van dezelfde leverancier (gevonden), bedrag in de volledige mailtekst (`mail-tekst`, max. 120 mails per
+zoekactie, bedragen gecachet in `TX.tekstBedragen`), kenmerk op de pdf + zelfde leverancier (controleren). Bij een ontbrekende
+factuur: uitklapbaar "Mails van deze leverancier rond die datum" met bedrag en knop "Dit is hem". `BEDRAG_RE` leest nu ook
+bedragen zonder duizendtalpunt (1725,26 werd 725,26) — geldt ook voor Betalen.
 
 **Klembord (v0.10, `app/klembord.js`)**: brede balk onder de kopbalk, knop "Klembord (n)" om in/uit te klappen. Elke voltooide
 download (`download-klaar` uit `will-download`) komt er vanzelf bovenaan op; bestanden uit Verkenner kun je erop slepen.
