@@ -169,13 +169,15 @@ ipcMain.on('sleep-bestand', (e, p) => {
 });
 
 /* ---------- Microsoft-koppeling: facturen uit de mailbox (Microsoft Graph) ----------
-   Inloggen met PKCE (geen geheim nodig). Alleen leesrechten op mail (Mail.Read).
+   Inloggen met PKCE (geen geheim nodig). Sinds v0.9 ook Mail.ReadWrite, uitsluitend om concept-mails in Concepten
+   te zetten. Het dashboard verstuurt nooit zelf mail (er is geen Mail.Send).
    De vernieuwingssleutel wordt versleuteld met Windows (safeStorage) bewaard. */
 const MS_FILE = path.join(DATADIR, 'microsoft.bin');
 const MS_REDIRECT = 'https://login.microsoftonline.com/common/oauth2/nativeclient';
-const MS_SCOPE = 'offline_access User.Read Mail.Read';
+const MS_SCOPE_OUD = 'offline_access User.Read Mail.Read';
+const MS_SCOPE = 'offline_access User.Read Mail.ReadWrite';
 const MS_AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
-let ms = { clientId: '', refresh: '', access: '', verloopt: 0, email: '' };
+let ms = { clientId: '', refresh: '', access: '', verloopt: 0, email: '', scope: '' };
 function msLaad() {
   try {
     const buf = fs.readFileSync(MS_FILE);
@@ -184,11 +186,12 @@ function msLaad() {
   } catch (e) {}
 }
 function msBewaar() {
-  const j = JSON.stringify({ clientId: ms.clientId, refresh: ms.refresh, email: ms.email });
+  const j = JSON.stringify({ clientId: ms.clientId, refresh: ms.refresh, email: ms.email, scope: ms.scope });
   try { fs.writeFileSync(MS_FILE, safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(j) : Buffer.from(j)); } catch (e) { log('microsoft: bewaren mislukt', e.message); }
 }
 async function msToken(params) {
-  const body = new URLSearchParams(Object.assign({ client_id: ms.clientId, scope: MS_SCOPE }, params));
+  // Vernieuwen met de rechten waarvoor je toestemming gaf; een oudere koppeling heeft alleen Mail.Read.
+  const body = new URLSearchParams(Object.assign({ client_id: ms.clientId, scope: ms.scope || MS_SCOPE_OUD }, params));
   const r = await net.fetch(MS_AUTH + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description ? String(j.error_description).split('\r')[0] : 'Inloggen bij Microsoft mislukt (' + r.status + ')');
@@ -205,8 +208,16 @@ async function msAccess() {
 }
 async function graph(pad, opts = {}) {
   const url = pad.startsWith('https://') ? pad : 'https://graph.microsoft.com/v1.0' + pad;
-  const r = await net.fetch(url, { headers: { Authorization: 'Bearer ' + (await msAccess()) } });
-  if (!r.ok) throw new Error('Microsoft gaf een fout (' + r.status + ')');
+  const headers = { Authorization: 'Bearer ' + (await msAccess()) };
+  if (opts.body) headers['Content-Type'] = 'application/json';
+  const r = await net.fetch(url, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (!r.ok) {
+    let code = '';
+    try { const j = await r.json(); code = (j.error && j.error.code) || ''; } catch (e) {}
+    const err = new Error('Microsoft gaf een fout (' + r.status + (code ? ', ' + code : '') + ')');
+    err.status = r.status;
+    throw err;
+  }
   return opts.bytes ? Buffer.from(await r.arrayBuffer()) : r.json();
 }
 function msInloggen(clientId) {
@@ -232,6 +243,7 @@ function msInloggen(clientId) {
       if (q.get('error')) return resolve({ fout: q.get('error_description') || 'Koppelen geannuleerd.' });
       if (q.get('state') !== state) return resolve({ fout: 'Koppelen mislukt (controle).' });
       try {
+        ms.scope = MS_SCOPE;
         await msToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: MS_REDIRECT, code_verifier: verifier });
         const me = await graph('/me?$select=mail,userPrincipalName');
         ms.email = me.mail || me.userPrincipalName || '';
@@ -248,9 +260,9 @@ function msInloggen(clientId) {
     w.loadURL(url);
   });
 }
-ipcMain.handle('ms-status', () => { msLaad(); return { gekoppeld: !!ms.refresh, email: ms.email, clientId: ms.clientId }; });
+ipcMain.handle('ms-status', () => { msLaad(); return { gekoppeld: !!ms.refresh, email: ms.email, clientId: ms.clientId, concepten: /Mail\.ReadWrite/.test(ms.scope || '') }; });
 ipcMain.handle('ms-koppel', (e, clientId) => msInloggen(clientId));
-ipcMain.handle('ms-ontkoppel', () => { ms = { clientId: ms.clientId, refresh: '', access: '', verloopt: 0, email: '' }; msBewaar(); return true; });
+ipcMain.handle('ms-ontkoppel', () => { ms = { clientId: ms.clientId, refresh: '', access: '', verloopt: 0, email: '', scope: '' }; msBewaar(); return true; });
 
 const MAILPDF = path.join(DATADIR, 'mail-pdf');
 ipcMain.handle('mail-facturen', async (e, dagen) => {
@@ -282,6 +294,100 @@ ipcMain.handle('mail-facturen', async (e, dagen) => {
     log('microsoft: fout', err.message);
     return { fout: err.message };
   }
+});
+
+/* ---------- Transacties koppelen: alle mails in een periode (v0.9) ----------
+   Geeft per mail afzender, onderwerp, datum, link en de pdf-bijlagen terug. De lijst met bijlagen per mail wordt
+   bewaard in mail-bijlagen.json, zodat een tweede keer zoeken veel sneller gaat. */
+const BIJLAGEN_CACHE = path.join(DATADIR, 'mail-bijlagen.json');
+ipcMain.handle('mail-periode', async (e, van, tot) => {
+  try {
+    msLaad();
+    fs.mkdirSync(MAILPDF, { recursive: true });
+    const d1 = new Date(van), d2 = new Date(tot);
+    if (isNaN(d1) || isNaN(d2) || d2 < d1) return { fout: 'Ongeldige periode.' };
+    let cache = {};
+    try { cache = JSON.parse(fs.readFileSync(BIJLAGEN_CACHE, 'utf8')); } catch (err) {}
+    let url = '/me/messages?' + new URLSearchParams({
+      $filter: `receivedDateTime ge ${d1.toISOString()} and receivedDateTime le ${d2.toISOString()}`,
+      $orderby: 'receivedDateTime desc', $select: 'id,subject,from,receivedDateTime,hasAttachments,webLink,bodyPreview', $top: '100',
+    });
+    const mails = [];
+    for (let p = 0; url && p < 25; p++) { const j = await graph(url); mails.push(...(j.value || [])); url = j['@odata.nextLink']; }
+    const metBijlage = mails.filter((m) => m.hasAttachments);
+    let klaar = 0;
+    const voortgang = () => { try { e.sender.send('mail-voortgang', { klaar, totaal: metBijlage.length }); } catch (err) {} };
+    const verwerk = async (m) => {
+      if (!cache[m.id]) {
+        const atts = await graph(`/me/messages/${m.id}/attachments?$select=id,name,contentType,size`);
+        cache[m.id] = (atts.value || [])
+          .filter((a) => a['@odata.type'] === '#microsoft.graph.fileAttachment' && (/pdf/i.test(a.contentType || '') || /\.pdf$/i.test(a.name || '')))
+          .map((a) => ({ id: a.id, naam: (a.name || 'factuur.pdf').replace(/[\\/:*?"<>|]/g, '_'), sleutel: crypto.createHash('sha1').update(m.id + '|' + a.id).digest('hex').slice(0, 16) }));
+      }
+      for (const a of cache[m.id]) {
+        a.pad = path.join(MAILPDF, a.sleutel + '-' + a.naam);
+        if (!fs.existsSync(a.pad)) fs.writeFileSync(a.pad, await graph(`/me/messages/${m.id}/attachments/${a.id}/$value`, { bytes: true }));
+      }
+      klaar++;
+      if (klaar % 5 === 0) voortgang();
+    };
+    // Zes tegelijk, zodat het niet te lang duurt maar Microsoft niet gaat remmen.
+    const rij = metBijlage.slice();
+    await Promise.all(Array.from({ length: 6 }, async () => { while (rij.length) { const m = rij.shift(); try { await verwerk(m); } catch (err) { log('mail-periode: bijlage', err.message); klaar++; } } }));
+    try { fs.writeFileSync(BIJLAGEN_CACHE, JSON.stringify(cache)); } catch (err) {}
+    const uit = mails.map((m) => ({
+      id: m.id, onderwerp: m.subject || '', datum: m.receivedDateTime, link: m.webLink || '', preview: (m.bodyPreview || '').slice(0, 300),
+      van: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
+      vanAdres: (m.from && m.from.emailAddress && m.from.emailAddress.address) || '',
+      pdfs: (cache[m.id] || []).filter((a) => a.pad && fs.existsSync(a.pad)).map((a) => ({ pad: a.pad, naam: a.naam, sleutel: a.sleutel })),
+    }));
+    log('mail-periode: mails', mails.length, 'met bijlage', metBijlage.length);
+    return { mails: uit, eigen: ms.email || '' };
+  } catch (err) {
+    log('mail-periode: fout', err.message);
+    return { fout: err.message };
+  }
+});
+
+// Concept-mail in de map Concepten zetten. Nooit versturen.
+ipcMain.handle('mail-concept', async (e, d) => {
+  try {
+    msLaad();
+    if (!/Mail\.ReadWrite/.test(ms.scope || '')) return { fout: 'herkoppelen' };
+    const aan = String((d && d.aan) || '').trim();
+    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(aan)) return { fout: 'Ongeldig e-mailadres.' };
+    const m = await graph('/me/messages', { method: 'POST', body: {
+      subject: String(d.onderwerp || '').slice(0, 250),
+      body: { contentType: 'Text', content: String(d.tekst || '').slice(0, 20000) },
+      toRecipients: [{ emailAddress: { address: aan } }],
+    } });
+    log('mail-concept: gemaakt');
+    return { ok: true, link: m.webLink || '' };
+  } catch (err) {
+    log('mail-concept: fout', err.message);
+    return { fout: err.status === 403 || err.status === 401 ? 'herkoppelen' : err.message };
+  }
+});
+
+// Gevonden facturen samen in één map in Downloads zetten (bijv. voor Exact of de boekhouder).
+ipcMain.handle('kopieer-facturen', (e, map, items) => {
+  try {
+    const naam = String(map || 'Facturen').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80).trim() || 'Facturen';
+    const doel = path.join(app.getPath('downloads'), naam);
+    fs.mkdirSync(doel, { recursive: true });
+    let n = 0;
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!isPdf(it.pad)) continue;
+      const bron = path.resolve(it.pad);
+      if (!bron.startsWith(path.resolve(MAILPDF)) && path.dirname(bron) !== app.getPath('downloads')) continue;
+      let doelNaam = String(it.naam || path.basename(bron)).replace(/[\\/:*?"<>|]/g, '_').slice(0, 140);
+      if (!/\.pdf$/i.test(doelNaam)) doelNaam += '.pdf';
+      fs.copyFileSync(bron, path.join(doel, doelNaam));
+      n++;
+    }
+    shell.openPath(doel);
+    return { aantal: n, map: doel };
+  } catch (err) { return { fout: err.message }; }
 });
 
 /* ---------- Reservekopie van de boekingsregels in Dropbox ---------- */

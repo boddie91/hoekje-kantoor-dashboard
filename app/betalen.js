@@ -491,7 +491,7 @@ function leesCsv(tekst) {
 let laatsteBetKopie = '';
 async function betalenReservekopie() {
   if (!api || !api.reservekopie) return;
-  const json = JSON.stringify({ versie: 1, datum: new Date().toISOString(), betaald: B.betaald, bekend: B.bekend, incasso: B.incasso, incassoAfzender: B.incassoAfzender, incassoPrefix: B.incassoPrefix, verwerkt: B.verwerkt, todo: (typeof T !== 'undefined' ? T.taken : undefined) });
+  const json = JSON.stringify({ versie: 1, datum: new Date().toISOString(), betaald: B.betaald, bekend: B.bekend, incasso: B.incasso, incassoAfzender: B.incassoAfzender, incassoPrefix: B.incassoPrefix, verwerkt: B.verwerkt, todo: (typeof T !== 'undefined' ? T.taken : undefined), tx: (typeof TX !== 'undefined' ? { negeer: TX.negeer, adres: TX.adres } : undefined) });
   if (json.replace(/"datum":"[^"]*"/, '') === laatsteBetKopie) return;
   const r = await api.reservekopie(json, 'betalen');
   if (!r.fout) laatsteBetKopie = json.replace(/"datum":"[^"]*"/, '');
@@ -506,6 +506,7 @@ async function betalenHerstel() {
   try {
     const d = JSON.parse(json);
     for (const k of ['betaald', 'bekend', 'incasso', 'incassoAfzender', 'incassoPrefix', 'verwerkt']) if (d[k]) B[k] = Object.assign({}, d[k], B[k]);
+    if (d.tx && typeof TX !== 'undefined' && !Object.keys(TX.negeer).length && !Object.keys(TX.adres).length) { TX.negeer = d.tx.negeer || {}; TX.adres = d.tx.adres || {}; txSave(); }
     if (Array.isArray(d.todo) && typeof T !== 'undefined' && T.taken.length <= 4) { T.taken = d.todo; T.gestart = true; todoSave(); renderTodo(); }
     betSave(); renderBetalen(); renderIncasso();
     $('#betMsg').textContent = 'Wat je eerder betaalde en welke leveranciers incasseren is teruggezet uit Dropbox.';

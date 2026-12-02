@@ -25,6 +25,7 @@ const DEFAULTS = {
   gbAuto: true,
   msClientId: '',
   mailDagen: 30,
+  mailNaam: '',
   betaalNaam: '',
   betaalIban: '',
   betaalBic: 'RABONL2U',
@@ -65,6 +66,7 @@ const ICON = {
   browser: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
   outlook: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
   grootboek: '<svg viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M4 12h7"/><path d="M4 18h4"/><path d="M17 5v14"/><path d="M13.5 15.5L17 19l3.5-3.5"/></svg>',
+  koppel: '<svg viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M4 12h8"/><path d="M4 18h6"/><path d="M14 17l2.5 2.5L21 15"/></svg>',
   euro: '<svg viewBox="0 0 24 24"><path d="M18 6.5A7 7 0 1 0 18 17.5"/><path d="M4 10h9"/><path d="M4 14h9"/></svg>',
   instellingen: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -155,9 +157,10 @@ function show(id) {
   document.querySelectorAll('#sidebar .nav').forEach((b) => {
     if (b.dataset.view === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  const t = { overzicht: 'Overzicht', instellingen: 'Instellingen', betalen: 'Betalen' }[id] || FOCUS[id] || (fullViews[id] && fullViews[id].title) || '';
+  const t = { overzicht: 'Overzicht', instellingen: 'Instellingen', betalen: 'Betalen', transacties: 'Transacties koppelen' }[id] || FOCUS[id] || (fullViews[id] && fullViews[id].title) || '';
   $('#title').textContent = t;
   if (id === 'betalen' && typeof betalenGetoond === 'function') betalenGetoond();
+  if (id === 'transacties' && typeof transactiesGetoond === 'function') transactiesGetoond();
 }
 
 function open(id) {
@@ -186,6 +189,7 @@ function renderSidebar() {
     item('outlook', 'Outlook', ICON.outlook),
     item('grootboek', 'Grootboek Sorteerder', ICON.grootboek),
     item('betalen', 'Betalen', ICON.euro),
+    item('transacties', 'Transacties koppelen', ICON.koppel),
     el('div', { class: 'sep', 'aria-hidden': 'true' }),
   );
   for (const t of S.tabs) {
@@ -514,7 +518,7 @@ function initSettings() {
   if (api && api.msStatus) {
     const toon = async () => {
       const st = await api.msStatus();
-      $('#msStatus').textContent = st.gekoppeld ? 'Gekoppeld' + (st.email ? ' met ' + st.email : '') : 'Niet gekoppeld';
+      $('#msStatus').textContent = st.gekoppeld ? 'Gekoppeld' + (st.email ? ' met ' + st.email : '') + (st.concepten ? '' : ' · koppel opnieuw om concept-mails te kunnen maken') : 'Niet gekoppeld';
       $('#msOntkoppel').hidden = !st.gekoppeld;
       $('#msKoppel').textContent = st.gekoppeld ? 'Opnieuw koppelen' : 'Koppelen met Microsoft';
     };

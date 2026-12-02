@@ -63,11 +63,25 @@ betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een aut
 de situatie verandert (`weg[key] = signatuur`). Op de achtergrond elk uur zoeken in de mail. Opslag `localStorage`
 `hoekje-kantoor-todo`, eigen taken gaan mee in de Betalen-reservekopie. Rekenmachine en muziek staan nu naast elkaar.
 
-## Nog te bouwen (stand 25-11-2026, in deze volgorde)
-1. **Transacties koppelen + concept-mails** (volgende stap): Rabobank-CSV slepen → per afschrijving de factuur in de
-   mailbox zoeken (factuurnummer uit omschrijving, bedrag, naam, datum) → overslaan met één klik (onthouden) →
-   ontbrekende facturen: concept-mail in Concepten aan het adres uit eerdere mails van die leverancier (anders één keer
-   invullen). Vereist opnieuw koppelen met `Mail.ReadWrite`. Nooit zelf versturen. Zoeken op internet: niet in v1.
+**Transacties koppelen (v0.9, `app/transacties.js`)**: zijbalk-knop "Transacties koppelen". Rabobank-CSV slepen of kiezen
+(alleen afschrijvingen; Betalen leert er ook van via `leesCsv`). Standaard overgeslagen: bankkosten (`db`), interne boeking
+(`sb`/geen naam), pin (`ba`), eigen rekening, Belastingdienst, betalingen aan personen (naam met voorletters); "Toch zoeken"
+zet terug, "Altijd overslaan" onthoudt de partij (`TX.negeer`, sleutel = genormaliseerde naam, niet IBAN: Adyen/Mollie delen één
+rekening). Zoeken: hoofdproces `mail-periode` haalt alle mails van (vroegste afschrijving − 70 d) t/m (laatste + 21 d) op, met
+pdf-bijlagen (lijst per mail gecachet in `mail-bijlagen.json`, 6 tegelijk). Pdf's worden gelezen met `leesFactuur` en bewaard
+in `TX.index` (bedrag, alle bedragen, factuurnummer, IBAN's, tokens). Score: bedrag 50 (ander bedrag op de pdf 40), factuurnummer
+in omschrijving 60 (ander nummer 25), IBAN 30, naam/afzenderdomein 20; ≥70 = gevonden, 50–69 = "Is dit de factuur?".
+Mails zonder pdf: afzender past bij de naam + bedrag in onderwerp/voorbeeld (gevonden) of factuurwoord in onderwerp (controleren).
+Ontbreekt → e-mailadres uit eerdere koppelingen/afzenders (no-reply krijgt een waarschuwing) → concept-mail per leverancier
+(`mail-concept`, POST /me/messages = map Concepten). **Vereist scope Mail.ReadWrite**: oude koppelingen vernieuwen met hun eigen
+scope (`ms.scope`), de app toont "Opnieuw koppelen". Geen Mail.Send: versturen kan het dashboard niet. Verder: pdf op een regel
+slepen of "Pdf koppelen", "Gevonden facturen in een map zetten" (kopie naar Downloads\Facturen <maand>), "Concepten openen"
+(Outlook-vak op het overzicht). To-do: ontbrekende facturen + concept-mails nakijken. Reservekopie: `negeer` en `adres` gaan mee.
+Ondertekening: Instellingen › Naam onder concept-mails (anders de rekeninghouder).
+
+## Nog te bouwen (stand 2-12-2026, in deze volgorde)
+1. ~~Transacties koppelen + concept-mails~~ (v0.9, getest met de oktober-CSV en nagebootste mails; nog niet met de echte mailbox).
+   Ideeën daarna: Rabobank-pdf-afschrift i.p.v. CSV; e-mailadres op internet zoeken; één betaling voor meerdere facturen.
 2. Facturenoverzicht met status per factuur (ontvangen, gesorteerd, in Dropbox, betaald, op afschrift) + controle tegen het afschrift.
 3. Teller op de €-knop voor facturen die deze week vervallen.
 4. Facturen archiveren in Dropbox per kwartaal.

@@ -52,6 +52,14 @@ function autoTaken() {
       uit.push({ key: 'mailfout', sig: B.mailFout, tekst: 'Zoeken in de mail werkt niet: opnieuw koppelen met Microsoft', meta: B.mailFout, laat: true, actie: () => { renderSettings(); show('instellingen'); } });
     }
   }
+  if (typeof TX !== 'undefined' && TX.rijen.length) {
+    const st = TX.rijen.map(txStatus);
+    const mis = st.filter((s) => s === 'ontbreekt' || s === 'mogelijk').length;
+    if (mis) uit.push({ key: 'tx-mist', sig: String(mis), tekst: mis === 1 ? '1 factuur bij een afschrijving ontbreekt' : mis + ' facturen bij afschrijvingen ontbreken', meta: 'opvragen of controleren', actie: () => openView('transacties') });
+    const opg = TX.rijen.filter((r) => txStatus(r) === 'opgevraagd');
+    const laatste = opg.map((r) => r.opgevraagd).sort().pop();
+    if (laatste && laatste === vandaagIso()) uit.push({ key: 'tx-concept', sig: laatste + '|' + opg.length, tekst: 'Concept-mails nakijken en versturen', meta: 'in Outlook › Concepten', actie: () => openInOutlook(CONCEPTEN_URL) });
+  }
   if (S.kopieStatus && /mislukt/i.test(S.kopieStatus)) {
     uit.push({ key: 'kopie', sig: S.kopieStatus, tekst: 'Reservekopie in Dropbox lukt niet', meta: S.kopieStatus.replace(/^Reservekopie mislukt:\s*/, ''), laat: true, actie: () => { renderSettings(); show('instellingen'); } });
   }

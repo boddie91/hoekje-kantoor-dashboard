@@ -213,3 +213,34 @@ body.dragging.rij{cursor:row-resize}
 
 .duo .music input[type=range]{width:100%;min-width:0}
 .duo .music .row label{flex:0 0 100%}
+
+/* Transacties koppelen (v0.9) */
+.tx{margin:0 auto}
+.tx-drop{min-height:0;flex-direction:row;justify-content:flex-start;text-align:left;gap:16px;padding:14px 18px}
+.tx-drop>div{flex:1;display:flex;flex-direction:column;gap:2px}
+.tx-drop label.btn{cursor:pointer}
+.koppel-melding{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:2px solid #2456C8;border-radius:10px;background:#F0F4FC}
+.koppel-melding span{flex:1 1 320px}
+.filters{flex-wrap:wrap;gap:6px}
+.filters .chip{flex:0 0 auto;min-height:34px;padding:0 12px}
+.tx td.nowrap,.tx .nowrap{white-space:nowrap}
+.tx .sub.oms{max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .sub.warn{color:#9A6A12;font-weight:600}
+.tx tr.st-overgeslagen td,.tx tr.st-afgehandeld td{color:#6B7482}
+.tx tr.over td{background:#F0F4FC;outline:2px dashed #2456C8;outline-offset:-2px}
+.tx .mailrij{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.tx td input[type=email]{height:32px;padding:0 8px;border:1px solid #C4CCD6;border-radius:6px;font:inherit;font-size:13px;width:240px;max-width:100%}
+.tx .mailrij .btn{min-height:32px;padding:0 10px;font-size:13px}
+.chip-file.mini{min-height:36px;padding:0 10px;font-size:13px}
+.btn.ghost{border-color:transparent;background:transparent;color:#2456C8}
+.btn.ghost:hover{background:#F0F4FC}
+#txMaand{height:40px}
+.tx .mailrij{flex-wrap:nowrap}
+.tx td input[type=email]{width:220px}
+.tx td:nth-child(4){min-width:330px}
+.tx .acts{flex-wrap:nowrap}
+.meer{position:relative}
+.meer summary{list-style:none;min-height:36px;padding:0 10px;font-size:13px}
+.meer summary::-webkit-details-marker{display:none}
+.meer .menu{position:absolute;right:0;top:40px;z-index:5;display:flex;flex-direction:column;align-items:stretch;min-width:220px;background:#fff;border:1px solid #D8DEE6;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px}
+.meer .menu .btn{justify-content:flex-start;color:#18202B;font-weight:500}
