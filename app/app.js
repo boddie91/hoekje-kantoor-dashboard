@@ -21,6 +21,7 @@ const DEFAULTS = {
   musicSource: 'radio2',
   volume: 40,
   cols: [3, 2, 1.7],
+  rows: [2, 1],
   gbAuto: true,
   msClientId: '',
   mailDagen: 30,
@@ -235,6 +236,9 @@ function applyLayout() {
   const r = S.exactRatio;
   $('#exactLeft').style.flex = `${r} 1 0`;
   $('#exactRight').style.flex = `${1 - r} 1 0`;
+  const h = Array.isArray(S.rows) && S.rows.length === 2 ? S.rows : DEFAULTS.rows;
+  $('#todoPanel').style.flex = `${h[0]} 1 0`;
+  $('#gbPanel').style.flex = `${h[1]} 1 0`;
 }
 function dragHandle(handle, onStart, onMove, onReset) {
   handle.addEventListener('pointerdown', (e) => {
@@ -243,13 +247,14 @@ function dragHandle(handle, onStart, onMove, onReset) {
     handle.setPointerCapture(e.pointerId);
     const start = onStart(e);
     document.body.classList.add('dragging');
+    document.body.classList.toggle('rij', handle.getAttribute('aria-orientation') === 'horizontal');
     handle.classList.add('active');
     const move = (ev) => onMove(ev, start);
     const up = () => {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', up);
-      document.body.classList.remove('dragging');
+      document.body.classList.remove('dragging', 'rij');
       handle.classList.remove('active');
       save();
     };
@@ -259,11 +264,14 @@ function dragHandle(handle, onStart, onMove, onReset) {
   });
   handle.addEventListener('dblclick', () => { onReset(); applyLayout(); save(); });
   handle.addEventListener('keydown', (e) => {
-    const d = e.key === 'ArrowLeft' ? -24 : e.key === 'ArrowRight' ? 24 : 0;
+    const liggend = handle.getAttribute('aria-orientation') === 'horizontal';
+    const terug = liggend ? 'ArrowUp' : 'ArrowLeft';
+    const vooruit = liggend ? 'ArrowDown' : 'ArrowRight';
+    const d = e.key === terug ? -24 : e.key === vooruit ? 24 : 0;
     if (!d) return;
     e.preventDefault();
-    const s = onStart({ clientX: 0 });
-    onMove({ clientX: d, viaKey: true }, s);
+    const s = onStart({ clientX: 0, clientY: 0 });
+    onMove({ clientX: d, clientY: d, viaKey: true }, s);
     save();
   });
 }
@@ -293,6 +301,17 @@ function initResize() {
       applyLayout();
     },
     () => { S.exactRatio = 0.5; });
+  // Schuifje tussen to-do-lijst en Grootboek Sorteerder (omhoog/omlaag).
+  const MINH = [190, 160];
+  dragHandle($('#rowGutter'),
+    (e) => ({ y: e.clientY, h: [$('#todoPanel'), $('#gbPanel')].map((x) => x.getBoundingClientRect().height) }),
+    (ev, s) => {
+      const total = s.h[0] + s.h[1];
+      const top = Math.max(MINH[0], Math.min(total - MINH[1], s.h[0] + (ev.clientY - s.y)));
+      S.rows = [Math.round(top), Math.round(total - top)];
+      applyLayout();
+    },
+    () => { S.rows = DEFAULTS.rows.slice(); });
 }
 
 /* ---------- Reservekopie van de boekingsregels in Dropbox ---------- */
