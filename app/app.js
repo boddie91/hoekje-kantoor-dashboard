@@ -368,6 +368,20 @@ async function exactBijwerken() {
 }
 const bedragNL = (n) => Number(n || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 setInterval(exactBijwerken, 1500);
+$('#gbExactInvullen').onclick = async () => {
+  const knop = $('#gbExactInvullen');
+  knop.disabled = true;
+  knop.textContent = 'Bezig met invullen…';
+  try {
+    const r = await window.hoekje.exactInvullen();
+    if (r.fout) toast(r.fout, true);
+    else {
+      const extra = r.factuurbedrag ? ` Factuurbedrag incl. btw € ${bedragNL(r.factuurbedrag)}: vergelijk met de factuur.` : '';
+      toast(r.meldingen.length ? 'Ingevuld, maar let op: ' + r.meldingen.join('; ') + '.' + extra
+        : `Ingevuld in Exact (${r.regels} regel${r.regels === 1 ? '' : 's'}).${extra} Controleer en klik zelf op Opslaan.`, r.meldingen.length > 0);
+    }
+  } finally { knop.disabled = false; knop.textContent = 'Invullen in Exact'; }
+};
 for (const [id, soort] of [['#gbExactPdf', 'pdf']]) {
   $(id).addEventListener('dragstart', (e) => { e.preventDefault(); if (exactPaden) window.hoekje.exactSleep(exactPaden[soort]); });
 }
@@ -400,7 +414,7 @@ function toast(tekst, fout) {
   t.classList.toggle('fout', !!fout);
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+  toastTimer = setTimeout(() => { t.hidden = true; }, Math.max(6000, tekst.length * 70));
 }
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
 async function naarGrootboek(d, handmatig) {

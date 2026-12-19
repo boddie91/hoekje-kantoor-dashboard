@@ -76,6 +76,12 @@ Wachtwoorden nooit loggen, nooit naar Dropbox of Supabase.
 Instellingen › "Exact-scherm meten" legt van elke Exact-`<webview>` in alle frames (`mainFrame.framesInSubtree`) de zichtbare velden
 (id, name, label, kolomkop, plek) en knoppen vast, zonder ingevulde waarden, als JSON in Dropbox › Hoekje kantoor › Diagnose (anders Downloads).
 
+**Invullen in Exact (v0.17, `app/exact-invullen.js`)**: knop "Invullen in Exact" in de balk van de Sorteerder. Zoekt in de Exact-webviews het
+frame `FinInvoiceEntry.aspx` (nieuwe inkoopboeking) en vult: `Account_Account_alt` (leverancier, op naam), `EntryDate`, `DescriptionHeader`,
+`YourRef`, per grootboek een regel `grd_r{i}_GLAccount_alt` / `_Description` / `_VATCode_alt` / `_AmountFCDisplay` (nieuwe regel met `grd_addnew`),
+en daarna `AmountFCHeader` = regels + door Exact berekende btw (alleen als leeg). Zoekvelden: wachten tot `…_ref` gevuld is, anders een melding.
+Weigert een boeking waar al iets in staat. Klikt nooit op Opslaan. Veldnamen uit de meting van 19-12-2026; bij wijzigingen in Exact opnieuw meten.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot

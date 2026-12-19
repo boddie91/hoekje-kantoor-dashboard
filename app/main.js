@@ -490,6 +490,28 @@ ipcMain.handle('kb-lees', (e, p) => {
 });
 /* ---------- Boeking voor Exact: uitkomst van de Grootboek Sorteerder als pdf (zie exact.js) ---------- */
 const EXACT_MAP = path.join(DATADIR, 'Boekingen voor Exact');
+let laatsteBoeking = null;
+// Inkoopboeking in Exact zelf invullen (zie exact-invullen.js). Gebruikt de laatste boeking uit de Grootboek Sorteerder.
+ipcMain.handle('exact-invullen', async (e) => {
+  if (!win || e.sender !== win.webContents) return { fout: 'niet toegestaan' };
+  if (!laatsteBoeking) return { fout: 'Er is nog geen gesorteerde factuur.' };
+  const { webContents } = require('electron');
+  let frame = null;
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc.getType() !== 'webview' || !/exactonline\./i.test(wc.getURL())) continue;
+    frame = wc.mainFrame.framesInSubtree.find((f) => /\/FinInvoiceEntry\.aspx/i.test(f.url));
+    if (frame) break;
+  }
+  if (!frame) return { fout: 'Open in Exact eerst een nieuwe, lege inkoopboeking.' };
+  try {
+    const r = await frame.executeJavaScript(require('./exact-invullen.js')(laatsteBoeking), true);
+    log('exact-invullen:', r && r.fout ? 'geweigerd' : 'ingevuld', r && r.meldingen ? r.meldingen.length + ' meldingen' : '');
+    return r || { fout: 'Geen antwoord van Exact.' };
+  } catch (err) {
+    log('exact-invullen: fout', err.message);
+    return { fout: err.message };
+  }
+});
 ipcMain.handle('exact-bestanden', async (e, data) => {
   try {
     const ex = require('./exact.js');
@@ -501,6 +523,7 @@ ipcMain.handle('exact-bestanden', async (e, data) => {
     const basis = ('Boeking ' + (b.omschrijving || 'factuur')).replace(/[\\/:*?"<>|]/g, '_').slice(0, 80).trim();
     const pdf = path.join(EXACT_MAP, basis + '.pdf');
     fs.writeFileSync(pdf, await ex.maakPdf(b));
+    laatsteBoeking = b;
     log('exact-bestanden: gemaakt', b.regels.length, 'regels');
     return { pdf, ...b };
   } catch (err) {
