@@ -65,6 +65,13 @@ adres via `pdf-url`); Rabobank blijft verborgen open. "Terug naar Rabobank" of "
 laatste boeking). Bovenin het vak van de Sorteerder verschijnen twee sleepbare knoppen (Pdf, Excel; `startDrag`). Omschrijving = leverancier +
 factuurnummer, referentie = factuurnummer. Nog niet bekend welk formaat Exact bij slepen accepteert.
 
+**Inloggegevens onthouden (v0.14, `app/inloggen-preload.js`)**: elke `<webview>` (en pop-up) krijgt via `will-attach-webview` een preload
+die op https-sites inlogformulieren invult (niet zelf inlogt) en na inloggen gebruikersnaam + wachtwoord naar het hoofdproces stuurt.
+Het dashboard vraagt bovenaan "Wachtwoord opslaan?" (Opslaan / Niet nu / Nooit voor deze site). Opslag: `inloggegevens.bin` in
+`%LOCALAPPDATA%\HoekjeKantoor`, versleuteld met `safeStorage` (zonder versleuteling niets bewaren). De site komt altijd uit
+`senderFrame.origin`, nooit uit het bericht; het dashboard zelf krijgt alleen sites en gebruikersnamen (lijst bij Instellingen › Gegevens).
+Wachtwoorden nooit loggen, nooit naar Dropbox of Supabase.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot

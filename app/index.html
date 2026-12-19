@@ -17,6 +17,12 @@
           Er is een nieuwe versie van het dashboard
           <button class="btn primary" id="restartBtn">Opnieuw starten</button>
         </span>
+        <span class="update ww" id="wwBar" role="status" hidden>
+          <span>Wachtwoord <span id="wwWat">opslaan</span> voor <strong id="wwSite"></strong><span id="wwGebruiker"></span>?</span>
+          <button class="btn primary" id="wwOpslaan">Opslaan</button>
+          <button class="btn" id="wwNiet">Niet nu</button>
+          <button class="btn" id="wwNooit">Nooit voor deze site</button>
+        </span>
         <button class="btn kb-knop" id="kbKnop" hidden aria-expanded="false" aria-controls="klembord" title="Klembord tonen of verbergen">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>
           Klembord <span class="kb-tel" id="kbTel">0</span>
@@ -352,7 +358,9 @@
 
         <section class="card">
           <h2>Gegevens</h2>
-          <p class="small">Inloggegevens van websites bewaart het dashboard niet zelf; die blijven bij de websites, zoals in een gewone browser.</p>
+          <h3>Opgeslagen wachtwoorden</h3>
+          <p class="small">Log je in op een website in het dashboard, dan vraagt het dashboard bovenaan of het wachtwoord bewaard mag worden. De volgende keer vult het dashboard je gegevens zelf in. Wachtwoorden staan alleen op deze computer, versleuteld met Windows; niet in Dropbox en niet online.</p>
+          <ul class="ww-lijst" id="wwLijst"></ul>
           <button class="btn" id="resetBtn">Instellingen terugzetten naar standaard</button>
         </section>
         <section class="card">

@@ -372,6 +372,26 @@ for (const [id, soort] of [['#gbExactPdf', 'pdf'], ['#gbExactXlsx', 'xlsx']]) {
   $(id).addEventListener('dragstart', (e) => { e.preventDefault(); if (exactPaden) window.hoekje.exactSleep(exactPaden[soort]); });
 }
 
+/* ---------- Opgeslagen wachtwoorden (Instellingen) ---------- */
+async function renderWw() {
+  const lijst = $('#wwLijst');
+  if (!lijst || !window.hoekje || !window.hoekje.wwLijst) return;
+  const d = await window.hoekje.wwLijst();
+  lijst.innerHTML = '';
+  if (!d) return;
+  const host = (s) => s.replace(/^https:\/\//, '');
+  for (const l of d.logins) {
+    lijst.append(el('li', {}, el('span', {}, el('strong', {}, host(l.site)), ' · ' + (l.gebruiker || 'zonder gebruikersnaam')),
+      el('button', { class: 'btn', onclick: async () => { await window.hoekje.wwVerwijder(l.site, l.gebruiker); renderWw(); } }, 'Verwijderen')));
+  }
+  for (const s of d.nooit) {
+    lijst.append(el('li', {}, el('span', {}, el('strong', {}, host(s)), ' · nooit opslaan'),
+      el('button', { class: 'btn', onclick: async () => { await window.hoekje.wwVerwijder(s, null); renderWw(); } }, 'Toch weer vragen')));
+  }
+  if (!d.logins.length && !d.nooit.length) lijst.append(el('li', { class: 'small' }, 'Nog geen wachtwoorden bewaard.'));
+  if (!d.kan) lijst.append(el('li', { class: 'small bad-msg' }, 'Windows kan op deze computer niet versleutelen; daarom worden geen wachtwoorden bewaard.'));
+}
+
 /* ---------- Pdf uit Outlook naar de Grootboek Sorteerder ---------- */
 let toastTimer;
 function toast(tekst, fout) {
@@ -571,6 +591,30 @@ function initSettings() {
   if (api) {
     api.versie().then((v) => { $('#ver').textContent = v; });
     api.opUpdate(() => { $('#updateBar').hidden = false; });
+    // Inloggegevens: vraag bovenaan of een wachtwoord bewaard mag worden; lijst bij Instellingen.
+    if (api.opWwAanbod) {
+      let aanbod = null;
+      const antwoord = async (keuze) => {
+        $('#wwBar').hidden = true;
+        if (!aanbod) return;
+        const r = await api.wwAntwoord(aanbod.id, keuze);
+        aanbod = null;
+        if (r && r.fout && r.fout !== 'verlopen') toast(r.fout, true);
+        else if (keuze === 'opslaan') toast('Wachtwoord bewaard');
+        renderWw();
+      };
+      api.opWwAanbod((d) => {
+        aanbod = d;
+        $('#wwWat').textContent = d.bijwerken ? 'bijwerken' : 'opslaan';
+        $('#wwSite').textContent = d.site;
+        $('#wwGebruiker').textContent = d.gebruiker ? ' (' + d.gebruiker + ')' : '';
+        $('#wwBar').hidden = false;
+      });
+      $('#wwOpslaan').onclick = () => antwoord('opslaan');
+      $('#wwNiet').onclick = () => antwoord('niet');
+      $('#wwNooit').onclick = () => antwoord('nooit');
+      renderWw();
+    }
     $('#restartBtn').onclick = () => api.herstart();
     $('#checkBtn').onclick = async () => {
       const msg = $('#checkMsg');

@@ -179,6 +179,9 @@ select{height:40px;padding:0 10px;border:1px solid #C4CCD6;border-radius:8px;bac
 .gb-exact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px 6px 16px;border-bottom:1px solid #E4E8EE;background:#F0F4FC}
 .gb-exact .grow{display:flex;flex-direction:column;min-width:140px}
 .gb-exact .warn{color:#B34D4D}
+.update.ww{border-color:#2456C8;background:#F0F4FC;font-weight:500}
+.ww-lijst{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ww-lijst li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border:1px solid #D8DEE6;border-radius:8px}
 .panel.flash{outline:3px solid #2456C8;outline-offset:2px;transition:outline-color .3s}
 
 /* Rechterkolom: to do, Grootboek, rekenmachine + muziek naast elkaar */

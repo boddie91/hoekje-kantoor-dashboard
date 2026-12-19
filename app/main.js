@@ -626,7 +626,89 @@ app.whenReady().then(() => {
   setInterval(checkUpdate, 3 * 60 * 60 * 1000);
 });
 
+/* ---------- Inloggegevens onthouden (v0.14, zie inloggen-preload.js) ----------
+   Versleuteld met Windows (safeStorage) in inloggegevens.bin, alleen op deze computer. Zonder versleuteling wordt niets bewaard.
+   De site (origin) komt altijd van het frame dat het bericht stuurt, nooit uit het bericht zelf.
+   Het dashboard zelf krijgt alleen sites en gebruikersnamen te zien, nooit wachtwoorden. */
+const WW_FILE = path.join(DATADIR, 'inloggegevens.bin');
+const WW_PRELOAD = path.join(__dirname, 'inloggen-preload.js');
+let ww = null;
+function wwLaad() {
+  if (ww) return ww;
+  ww = { logins: [], nooit: [] };
+  try {
+    if (fs.existsSync(WW_FILE) && safeStorage.isEncryptionAvailable()) ww = Object.assign(ww, JSON.parse(safeStorage.decryptString(fs.readFileSync(WW_FILE))));
+  } catch (e) { log('inloggegevens: lezen mislukt', e.message); }
+  return ww;
+}
+function wwBewaar() {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  try { fs.writeFileSync(WW_FILE, safeStorage.encryptString(JSON.stringify(ww))); return true; } catch (e) { log('inloggegevens: bewaren mislukt', e.message); return false; }
+}
+function wwSite(e) {
+  // Alleen websites (https) in een <webview> of pop-up, niet het dashboard zelf.
+  if (!e.senderFrame || (win && e.sender === win.webContents)) return null;
+  const o = e.senderFrame.origin;
+  return /^https:\/\/[^/]+$/.test(o) ? o : null;
+}
+const wwGebruiker = new Map(); // site -> gebruikersnaam van de vorige stap (bijv. Microsoft: eerst e-mail, dan wachtwoord)
+const wwAanbod = new Map(); // id -> { site, gebruiker, wachtwoord }
+ipcMain.handle('ww-vraag', (e) => {
+  const site = wwSite(e);
+  if (!site) return null;
+  const l = wwLaad().logins.filter((x) => x.site === site).sort((a, b) => (b.gebruikt || 0) - (a.gebruikt || 0))[0];
+  return l ? { gebruiker: l.gebruiker, wachtwoord: l.wachtwoord } : null;
+});
+ipcMain.on('ww-gebruiker', (e, g) => {
+  const site = wwSite(e);
+  if (site && typeof g === 'string' && g.length < 200) wwGebruiker.set(site, g);
+});
+ipcMain.on('ww-gezien', (e, d) => {
+  const site = wwSite(e);
+  if (!site || !d || typeof d.wachtwoord !== 'string' || !d.wachtwoord || d.wachtwoord.length > 500) return;
+  const data = wwLaad();
+  if (data.nooit.includes(site)) return;
+  const gebruiker = String(d.gebruiker || wwGebruiker.get(site) || '').slice(0, 200);
+  const bestaand = data.logins.find((x) => x.site === site && x.gebruiker.toLowerCase() === gebruiker.toLowerCase());
+  if (bestaand && bestaand.wachtwoord === d.wachtwoord) { bestaand.gebruikt = Date.now(); wwBewaar(); return; }
+  if (!win || win.isDestroyed()) return;
+  wwAanbod.clear(); // alleen de laatste vraag
+  const id = crypto.randomBytes(8).toString('hex');
+  wwAanbod.set(id, { site, gebruiker, wachtwoord: d.wachtwoord });
+  win.webContents.send('ww-aanbod', { id, site: new URL(site).host, gebruiker, bijwerken: !!bestaand });
+});
+ipcMain.handle('ww-antwoord', (e, id, keuze) => {
+  if (!win || e.sender !== win.webContents) return { fout: 'niet toegestaan' };
+  const a = wwAanbod.get(id);
+  wwAanbod.delete(id);
+  if (!a) return { fout: 'verlopen' };
+  const data = wwLaad();
+  if (keuze === 'nooit') { if (!data.nooit.includes(a.site)) data.nooit.push(a.site); }
+  else if (keuze === 'opslaan') {
+    if (!safeStorage.isEncryptionAvailable()) return { fout: 'Windows kan het wachtwoord niet versleutelen; er is niets bewaard.' };
+    data.logins = data.logins.filter((x) => !(x.site === a.site && x.gebruiker.toLowerCase() === a.gebruiker.toLowerCase()));
+    data.logins.push({ site: a.site, gebruiker: a.gebruiker, wachtwoord: a.wachtwoord, gebruikt: Date.now() });
+    log('inloggegevens: bewaard voor', a.site);
+  } else return { ok: true };
+  return wwBewaar() ? { ok: true } : { fout: 'Bewaren is mislukt.' };
+});
+ipcMain.handle('ww-lijst', (e) => {
+  if (!win || e.sender !== win.webContents) return null;
+  const d = wwLaad();
+  return { logins: d.logins.map((x) => ({ site: x.site, gebruiker: x.gebruiker })), nooit: d.nooit.slice(), kan: safeStorage.isEncryptionAvailable() };
+});
+ipcMain.handle('ww-verwijder', (e, site, gebruiker) => {
+  if (!win || e.sender !== win.webContents) return null;
+  const d = wwLaad();
+  if (gebruiker === null) d.nooit = d.nooit.filter((x) => x !== site);
+  else d.logins = d.logins.filter((x) => !(x.site === site && x.gebruiker === gebruiker));
+  wwBewaar();
+  return true;
+});
+
 app.on('web-contents-created', (e, contents) => {
+  // Elke website in een <webview> krijgt het script voor het invullen en onthouden van inloggegevens.
+  contents.on('will-attach-webview', (ev, wp) => { wp.preload = WW_PRELOAD; });
   const type = contents.getType();
   if (type !== 'webview' && type !== 'window') return;
   const tag = type + '#' + contents.id;
@@ -645,7 +727,7 @@ app.on('web-contents-created', (e, contents) => {
     if (!/^(https?:|blob:|data:|about:blank)/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
     return {
       action: 'allow',
-      overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 1100, height: 800, icon: path.join(__dirname, 'icon.ico'), webPreferences: { partition: PARTITION, plugins: true } },
+      overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 1100, height: 800, icon: path.join(__dirname, 'icon.ico'), webPreferences: { partition: PARTITION, plugins: true, preload: WW_PRELOAD } },
     };
   });
 });
