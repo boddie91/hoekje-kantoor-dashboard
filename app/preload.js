@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('hoekje', {
   kbToon: (p) => ipcRenderer.send('kb-toon', p),
   kbLees: (p) => ipcRenderer.invoke('kb-lees', p),
   kbPdf64: (p) => ipcRenderer.invoke('kb-pdf64', p),
+  exactBestanden: (d) => ipcRenderer.invoke('exact-bestanden', d),
+  exactSleep: (p) => ipcRenderer.send('exact-sleep', p),
   kopieerFacturen: (map, items) => ipcRenderer.invoke('kopieer-facturen', map, items),
   reservekopie: (json, soort) => ipcRenderer.invoke('reservekopie', json, soort),
   leesReservekopie: (soort) => ipcRenderer.invoke('lees-reservekopie', soort),

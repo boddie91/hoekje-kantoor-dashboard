@@ -488,6 +488,32 @@ ipcMain.handle('kb-lees', (e, p) => {
   if (!bestaandBestand(p) || !/\.(csv|txt)$/i.test(p) || fs.statSync(p).size > 5e6) return null;
   return fs.readFileSync(p);
 });
+/* ---------- Boeking voor Exact: uitkomst van de Grootboek Sorteerder als pdf + Excel (zie exact.js) ---------- */
+const EXACT_MAP = path.join(DATADIR, 'Boekingen voor Exact');
+ipcMain.handle('exact-bestanden', async (e, data) => {
+  try {
+    const ex = require('./exact.js');
+    const b = ex.schoon(data);
+    if (!b.regels.length) return { fout: 'Geen regels.' };
+    fs.mkdirSync(EXACT_MAP, { recursive: true });
+    // Alleen de boeking van de factuur die nu open is bewaren; oudere bestanden opruimen.
+    for (const f of fs.readdirSync(EXACT_MAP)) { try { fs.unlinkSync(path.join(EXACT_MAP, f)); } catch (err) {} }
+    const basis = ('Boeking ' + (b.omschrijving || 'factuur')).replace(/[\\/:*?"<>|]/g, '_').slice(0, 80).trim();
+    const pdf = path.join(EXACT_MAP, basis + '.pdf');
+    const xlsx = path.join(EXACT_MAP, basis + '.xlsx');
+    fs.writeFileSync(pdf, await ex.maakPdf(b));
+    fs.writeFileSync(xlsx, ex.maakXlsx(b));
+    log('exact-bestanden: gemaakt', b.regels.length, 'regels');
+    return { pdf, xlsx, ...b };
+  } catch (err) {
+    log('exact-bestanden: fout', err.message);
+    return { fout: err.message };
+  }
+});
+ipcMain.on('exact-sleep', (e, p) => {
+  if (typeof p !== 'string' || path.dirname(p) !== EXACT_MAP || !bestaandBestand(p)) return;
+  e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, 'icon.ico')).resize({ width: 32, height: 32 }) });
+});
 ipcMain.handle('kb-pdf64', (e, p) => (bestaandBestand(p) && /\.pdf$/i.test(p) && fs.statSync(p).size < 30e6 ? fs.readFileSync(p).toString('base64') : null));
 
 /* ---------- Reservekopie van de boekingsregels in Dropbox ---------- */

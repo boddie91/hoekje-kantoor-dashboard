@@ -339,6 +339,39 @@ async function maakReservekopie() {
 setTimeout(maakReservekopie, 30000);
 setInterval(maakReservekopie, 5 * 60 * 1000);
 
+/* ---------- Boeking voor Exact: uitkomst van de Grootboek Sorteerder als sleepbare pdf/Excel ----------
+   De Sorteerder geeft via window.grootboekResultaat() leverancier, factuurnummer, -datum, netto totaal en de
+   subtotalen per grootboek. Elke 1,5 s kijken of dat veranderd is; zo ja, maakt het hoofdproces de bestanden. */
+let exactLaatste = null;
+let exactPaden = null;
+let exactBezig = false;
+async function exactBijwerken() {
+  const wv = $('#gbMini webview');
+  if (exactBezig || !wv || !wv.dataset.ready || !window.hoekje || !window.hoekje.exactBestanden) return;
+  exactBezig = true;
+  try {
+    const json = await wv.executeJavaScript("typeof window.grootboekResultaat === 'function' ? JSON.stringify(window.grootboekResultaat()) : 'null'");
+    if (json === exactLaatste) return;
+    exactLaatste = json;
+    const d = JSON.parse(json || 'null');
+    const balk = $('#gbExact');
+    if (!d || !Array.isArray(d.regels) || !d.regels.length) { balk.hidden = true; exactPaden = null; return; }
+    const r = await window.hoekje.exactBestanden(d);
+    if (r.fout) { balk.hidden = true; exactPaden = null; return; }
+    exactPaden = r;
+    $('#gbExactTitel').textContent = 'Boeking ' + (r.omschrijving || '') + ' · € ' + bedragNL(r.netto);
+    const info = $('#gbExactInfo');
+    info.textContent = r.nietHerkend ? `Let op: ${r.nietHerkend} regel(s) nog niet herkend` : `${r.regels.length} grootboek(en) · sleep naar Exact`;
+    info.classList.toggle('warn', !!r.nietHerkend);
+    balk.hidden = false;
+  } catch (e) { /* pagina nog niet klaar */ } finally { exactBezig = false; }
+}
+const bedragNL = (n) => Number(n || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+setInterval(exactBijwerken, 1500);
+for (const [id, soort] of [['#gbExactPdf', 'pdf'], ['#gbExactXlsx', 'xlsx']]) {
+  $(id).addEventListener('dragstart', (e) => { e.preventDefault(); if (exactPaden) window.hoekje.exactSleep(exactPaden[soort]); });
+}
+
 /* ---------- Pdf uit Outlook naar de Grootboek Sorteerder ---------- */
 let toastTimer;
 function toast(tekst, fout) {

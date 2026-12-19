@@ -176,6 +176,9 @@ select{height:40px;padding:0 10px;border:1px solid #C4CCD6;border-radius:8px;bac
 
 #betRows tr.bekeken td{background:#F0F4FC}
 #betRows tr.bekeken td:first-child{box-shadow:inset 3px 0 0 #2456C8}
+.gb-exact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px 6px 16px;border-bottom:1px solid #E4E8EE;background:#F0F4FC}
+.gb-exact .grow{display:flex;flex-direction:column;min-width:140px}
+.gb-exact .warn{color:#B34D4D}
 .panel.flash{outline:3px solid #2456C8;outline-offset:2px;transition:outline-color .3s}
 
 /* Rechterkolom: to do, Grootboek, rekenmachine + muziek naast elkaar */

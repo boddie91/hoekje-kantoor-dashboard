@@ -59,6 +59,12 @@ alleen lokaal in de instellingen, **nooit in deze openbare repo**. Gegevens: `lo
 "Bekijken" (v0.12) toont de factuur rechts in het vak van Rabobank (`<webview>` met partitie `factuur` en de ingebouwde pdf-viewer,
 adres via `pdf-url`); Rabobank blijft verborgen open. "Terug naar Rabobank" of "Rabobank ernaast" zet het terug.
 
+**Boeking voor Exact (v0.13, `app/exact.js`)**: het dashboard leest elke 1,5 s `window.grootboekResultaat()` uit de Grootboek Sorteerder
+(leverancier, factuurnummer, -datum, netto totaal, subtotalen per grootboek + BTW-code). Bij een wijziging maakt het hoofdproces een pdf
+(pdf-lib) en een .xlsx (zelf ingepakt met zlib, geen bibliotheek) in `%LOCALAPPDATA%\HoekjeKantoor\Boekingen voor Exact` (alleen de
+laatste boeking). Bovenin het vak van de Sorteerder verschijnen twee sleepbare knoppen (Pdf, Excel; `startDrag`). Omschrijving = leverancier +
+factuurnummer, referentie = factuurnummer. Nog niet bekend welk formaat Exact bij slepen accepteert.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot
