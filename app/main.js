@@ -288,7 +288,7 @@ ipcMain.handle('mail-facturen', async (e, dagen) => {
         const naam = (a.name || 'factuur.pdf').replace(/[\\/:*?"<>|]/g, '_');
         const pad = path.join(MAILPDF, sleutel + '-' + naam);
         if (!fs.existsSync(pad)) fs.writeFileSync(pad, await graph(`/me/messages/${m.id}/attachments/${a.id}/$value`, { bytes: true }));
-        uit.push({ pad, naam, sleutel, van: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '', vanAdres: (m.from && m.from.emailAddress && m.from.emailAddress.address) || '', onderwerp: m.subject || '', datum: m.receivedDateTime });
+        uit.push({ pad, naam, sleutel, mailId: m.id, van: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '', vanAdres: (m.from && m.from.emailAddress && m.from.emailAddress.address) || '', onderwerp: m.subject || '', datum: m.receivedDateTime });
       }
     }
     log('microsoft: mails bekeken', mails.length, 'pdf-bijlagen', uit.length);
@@ -412,6 +412,34 @@ ipcMain.handle('facturen-pdf', async (e, items, naam) => {
   } catch (err) {
     log('facturen-pdf: fout', err.message);
     return { fout: err.message };
+  }
+});
+
+// Mails waarvan de factuur in een betaalbestand is gezet de categorie "Verwerkt in betaalbestand" geven (v0.18).
+const CATEGORIE_BETAALD = 'Verwerkt in betaalbestand';
+ipcMain.handle('mail-categorie', async (e, ids) => {
+  if (!win || e.sender !== win.webContents) return { fout: 'niet toegestaan' };
+  const lijst = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9_=+\/-]{20,300}$/.test(x)))];
+  if (!lijst.length) return { aantal: 0 };
+  try {
+    msLaad();
+    if (!ms.refresh) return { fout: 'niet gekoppeld' };
+    if (!/Mail\.ReadWrite/.test(ms.scope || '')) return { fout: 'herkoppelen' };
+    let n = 0;
+    for (const id of lijst) {
+      try {
+        const pad = '/me/messages/' + encodeURIComponent(id);
+        const m = await graph(pad + '?$select=categories');
+        const cats = Array.isArray(m.categories) ? m.categories : [];
+        if (!cats.includes(CATEGORIE_BETAALD)) await graph(pad, { method: 'PATCH', body: { categories: [...cats, CATEGORIE_BETAALD] } });
+        n++;
+      } catch (err) { log('mail-categorie: overgeslagen', err.message); }
+    }
+    log('mail-categorie:', n, 'van', lijst.length);
+    return { aantal: n, totaal: lijst.length };
+  } catch (err) {
+    log('mail-categorie: fout', err.message);
+    return { fout: err.status === 403 || err.status === 401 ? 'herkoppelen' : err.message };
   }
 });
 

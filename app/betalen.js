@@ -229,7 +229,7 @@ async function voegToe(paden, opties = {}) {
     const f = res.tekst ? leesFactuur(res.tekst, S.betaalIban) : { iban: '', bedrag: 0, nummer: '', naam: '', factuurdatum: '', vervaldatum: '', termijn: 0, kenmerk: '', incasso: false };
     const rij = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pad: p, bestand: meta ? meta.naam : p.split(/[\\/]/).pop(), ...f, leesfout: !!res.fout };
     if (meta) {
-      rij.mail = { van: meta.van, adres: meta.vanAdres || '', onderwerp: meta.onderwerp, datum: meta.datum };
+      rij.mail = { id: meta.mailId || '', van: meta.van, adres: meta.vanAdres || '', onderwerp: meta.onderwerp, datum: meta.datum };
       if (!res.fout) B.verwerkt[meta.sleutel] = 1; // onleesbaar? volgende keer opnieuw proberen
       if (!B.bekend[ibanSchoon(rij.iban)] && meta.van) rij.naam = meta.van; // afzender is meestal de beste naam
     }
@@ -451,6 +451,15 @@ async function maakBetaalbestand() {
   msg.textContent = '';
   renderBetalen();
   renderKlaar();
+  // De mails waar deze facturen uit kwamen in Outlook markeren.
+  const mailIds = rijen.map((r) => r.mail && r.mail.id).filter(Boolean);
+  if (mailIds.length && api.mailCategorie) {
+    const c = await api.mailCategorie(mailIds);
+    const tekst = $('#betKlaarTekst');
+    if (c.aantal) tekst.textContent += ` · ${c.aantal} ${c.aantal === 1 ? 'mail' : 'mails'} gemarkeerd als "Verwerkt in betaalbestand"`;
+    else if (c.fout === 'herkoppelen') tekst.textContent += ' · Mails markeren lukte niet: koppel Microsoft opnieuw bij Instellingen';
+    else if (c.fout && c.fout !== 'niet gekoppeld') tekst.textContent += ' · Mails markeren lukte niet';
+  }
 }
 function renderKlaar() {
   const box = $('#betKlaar');

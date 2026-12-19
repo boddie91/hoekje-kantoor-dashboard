@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('hoekje', {
   mailTekst: (id) => ipcRenderer.invoke('mail-tekst', id),
   facturenPdf: (items, naam) => ipcRenderer.invoke('facturen-pdf', items, naam),
   mailConcept: (d) => ipcRenderer.invoke('mail-concept', d),
+  mailCategorie: (ids) => ipcRenderer.invoke('mail-categorie', ids),
   opDownload: (cb) => ipcRenderer.on('download-klaar', (e, d) => cb(d)),
   kbBestaat: (paden) => ipcRenderer.invoke('kb-bestaat', paden),
   kbSleep: (p) => ipcRenderer.send('kb-sleep', p),

@@ -82,6 +82,10 @@ frame `FinInvoiceEntry.aspx` (nieuwe inkoopboeking) en vult: `Account_Account_al
 en daarna `AmountFCHeader` = regels + door Exact berekende btw (alleen als leeg). Zoekvelden: wachten tot `…_ref` gevuld is, anders een melding.
 Weigert een boeking waar al iets in staat. Klikt nooit op Opslaan. Veldnamen uit de meting van 19-12-2026; bij wijzigingen in Exact opnieuw meten.
 
+**Mail markeren (v0.18)**: facturen uit de mailbox onthouden het Graph-id van hun mail (`rij.mail.id`). Na "Betaalbestand maken" krijgt die mail
+de categorie "Verwerkt in betaalbestand" (`mail-categorie`: GET categories, PATCH met de categorie erbij; vereist Mail.ReadWrite).
+Rijen van vóór v0.18 en zelf toegevoegde pdf's hebben geen mail-id.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot
