@@ -190,14 +190,19 @@
         <p class="small">Het dashboard betaalt nooit zelf. Het bestand importeer je in Rabobank; daar controleer en teken je de betalingen. Een nieuw rekeningnummer wordt nooit vanzelf aangevinkt.</p>
       </div>
       <div class="gutter" id="betGutter" role="separator" aria-orientation="vertical" aria-label="Breedte Betalen en Rabobank aanpassen" tabindex="0" title="Sleep om de breedte aan te passen (dubbelklik: standaard)"></div>
-      <section class="panel" id="betRaboPanel" aria-label="Rabobank">
+      <section class="panel" id="betRaboPanel" aria-labelledby="betPanelTitel">
         <div class="panel-head">
-          <h2>Rabobank</h2>
-          <button class="icon" id="betRaboFull" aria-label="Rabobank groot openen" title="Groot openen">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg>
-          </button>
+          <h2 id="betPanelTitel">Rabobank</h2>
+          <div class="row">
+            <button class="btn" id="betPdfExtern" hidden title="Openen in het pdf-programma van Windows">Openen buiten dashboard</button>
+            <button class="btn primary" id="betPdfSluit" hidden>Terug naar Rabobank</button>
+            <button class="icon" id="betRaboFull" aria-label="Rabobank groot openen" title="Groot openen">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg>
+            </button>
+          </div>
         </div>
         <div class="pane" id="betRaboPane"></div>
+        <div class="pane" id="betPdfPane" hidden></div>
       </section>
       </div>
     </section>

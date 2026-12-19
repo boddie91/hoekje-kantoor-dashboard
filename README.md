@@ -56,6 +56,8 @@ uitvoerdatum, opgeslagen in Downloads; als bestand naar Rabobank te slepen (`sta
 Veiligheid: een rekeningnummer dat niet bekend is (eerder betaald of uit een ingelezen Rabobank-CSV) wordt nooit vanzelf
 aangevinkt; facturen die al in een eerder betaalbestand zaten worden gemarkeerd. Eigen rekening (naam, IBAN, BIC) staat
 alleen lokaal in de instellingen, **nooit in deze openbare repo**. Gegevens: `localStorage` `hoekje-kantoor-betalen`.
+"Bekijken" (v0.12) toont de factuur rechts in het vak van Rabobank (`<webview>` met partitie `factuur` en de ingebouwde pdf-viewer,
+adres via `pdf-url`); Rabobank blijft verborgen open. "Terug naar Rabobank" of "Rabobank ernaast" zet het terug.
 
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,

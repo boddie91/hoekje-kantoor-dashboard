@@ -163,6 +163,8 @@ ipcMain.handle('pdf-base64', (e, p) => {
 });
 ipcMain.on('toon-bestand', (e, p) => { if (isOwnFile(p)) shell.showItemInFolder(p); });
 ipcMain.on('open-bestand', (e, p) => { if (isPdf(p)) shell.openPath(p); });
+// Factuur in het dashboard zelf tonen (ingebouwde pdf-viewer in een <webview>).
+ipcMain.handle('pdf-url', (e, p) => (isPdf(p) ? pathToFileURL(p).href : null));
 ipcMain.on('sleep-bestand', (e, p) => {
   if (!isOwnFile(p)) return;
   e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, 'icon.ico')).resize({ width: 32, height: 32 }) });

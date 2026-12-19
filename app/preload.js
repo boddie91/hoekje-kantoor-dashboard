@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('hoekje', {
   bewaarBetaalbestand: (xml, naam) => ipcRenderer.invoke('bewaar-betaalbestand', xml, naam),
   toonBestand: (p) => ipcRenderer.send('toon-bestand', p),
   openBestand: (p) => ipcRenderer.send('open-bestand', p),
+  pdfUrl: (p) => ipcRenderer.invoke('pdf-url', p),
   sleepBestand: (p) => ipcRenderer.send('sleep-bestand', p),
   opPdfGedownload: (cb) => ipcRenderer.on('pdf-gedownload', (e, d) => cb(d)),
   pdfBase64: (p) => ipcRenderer.invoke('pdf-base64', p),

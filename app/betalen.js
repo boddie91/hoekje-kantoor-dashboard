@@ -289,7 +289,7 @@ function renderBetalen() {
     if (r.incasso) notes.push(el('span', { class: 'tag' }, r.incassoBank ? 'Wordt geïncasseerd volgens je bankafschrift – niet aangevinkt' : 'Lijkt een incasso – niet aangevinkt'));
     if (r.alBetaald) notes.push(el('span', { class: 'tag bad' }, 'Volgens de factuur al betaald'));
     if (dubbel) notes.push(el('span', { class: 'tag bad' }, 'Zat al in betaalbestand van ' + dubbel));
-    body.append(el('tr', { class: r.mee ? 'on' : '' },
+    body.append(el('tr', { class: (r.mee ? 'on' : '') + (r.id === bekekenId ? ' bekeken' : '') },
       el('td', {}, cb),
       el('td', {}, veld(r, 'naam', { label: 'Leverancier' }), el('div', { class: 'sub' }, 'Factuur ', veld(r, 'nummer', { label: 'Factuurnummer', extra: { class: 'mini', placeholder: 'nummer' } })),
         el('div', { class: 'sub' }, r.kenmerk ? 'Betalingskenmerk: ' + r.kenmerk : el('span', {}, 'Omschrijving: ', veld(r, 'omschrijving', { label: 'Omschrijving bij betaling', extra: { class: 'mini wide', value: omschrijving(r) } }))), ...notes),
@@ -297,7 +297,7 @@ function renderBetalen() {
       el('td', {}, datum, el('div', { class: 'sub' + (r.telaat ? ' bad' : '') }, r.bron)),
       el('td', {}, veld(r, 'iban', { label: 'Rekeningnummer', extra: { class: 'mono', value: ibanMooi(r.iban) } }), el('div', { class: 'sub ' + st.cls }, st.tekst)),
       el('td', { class: 'acts' },
-        el('button', { class: 'btn', onclick: () => api.openBestand(r.pad) }, 'Bekijken'),
+        el('button', { class: 'btn', title: 'Factuur rechts tonen', onclick: () => toonFactuur(r) }, 'Bekijken'),
         el('button', { class: 'btn', title: 'Deze factuur is al betaald: uit de lijst halen en onthouden', onclick: () => markeerBetaald(r) }, 'Al betaald'),
         el('button', { class: 'btn', title: 'Deze leverancier incasseert: nu en voortaan overslaan', onclick: () => markeerIncasso(r) }, 'Incasso'),
         el('button', { class: 'icon', 'aria-label': 'Verwijderen uit de lijst', title: 'Uit de lijst halen', html: ICON.trash, onclick: () => { B.rijen = B.rijen.filter((x) => x !== r); betSave(); renderBetalen(); } }))));
@@ -523,6 +523,41 @@ function laadRabo() {
   const t = raboTab();
   makeWeb($('#betRaboPane'), t ? t.url : '', { address: true });
 }
+/* ---------- Factuur rechts tonen (in plaats van Rabobank; Rabobank blijft op de achtergrond open) ---------- */
+let bekekenId = null;
+let factuurWv = null;
+async function toonFactuur(r) {
+  const url = api.pdfUrl ? await api.pdfUrl(r.pad) : null;
+  if (!url) { $('#betMsg').textContent = 'De pdf is niet meer te vinden: ' + (r.bestand || r.pad); return; }
+  const pane = $('#betPdfPane');
+  if (!factuurWv) {
+    pane.innerHTML = '';
+    factuurWv = el('webview', { src: url, partition: 'factuur', plugins: true });
+    pane.append(factuurWv);
+  } else {
+    factuurWv.loadURL(url);
+  }
+  bekekenId = r.id;
+  $('#betPanelTitel').textContent = 'Factuur ' + (r.naam || r.bestand || '');
+  $('#betRaboPane').hidden = true;
+  $('#betRaboFull').hidden = true;
+  pane.hidden = false;
+  $('#betPdfSluit').hidden = false;
+  $('#betPdfExtern').hidden = false;
+  $('#betPdfExtern').onclick = () => api.openBestand(r.pad);
+  renderBetalen();
+}
+function sluitFactuur() {
+  if ($('#betPdfPane').hidden) return;
+  bekekenId = null;
+  $('#betPanelTitel').textContent = 'Rabobank';
+  $('#betPdfPane').hidden = true;
+  $('#betPdfSluit').hidden = true;
+  $('#betPdfExtern').hidden = true;
+  $('#betRaboPane').hidden = false;
+  $('#betRaboFull').hidden = false;
+  renderBetalen();
+}
 function betLayout() {
   const c = S.betCols || [1.25, 1];
   $('#betSplit').style.gridTemplateColumns = `${c[0]}fr 10px ${c[1]}fr`;
@@ -540,6 +575,7 @@ function initBetSplit() {
     },
     () => { S.betCols = [1.25, 1]; });
   $('#betRaboFull').onclick = () => { const t = raboTab(); open(t ? 'tab-' + t.id : 'browser'); };
+  $('#betPdfSluit').onclick = sluitFactuur;
 }
 
 /* ---------- Opbouw ---------- */
@@ -601,7 +637,7 @@ function initBetalen() {
   $('#betAlles').onclick = () => { for (const r of B.rijen) if (magMee(r) && !r.incasso && B.bekend[ibanSchoon(r.iban)] && !B.betaald[sleutel(r)]) r.mee = true; betSave(); renderBetalen(); };
   $('#betSleep').addEventListener('dragstart', (e) => { e.preventDefault(); if (B.laatste) api.sleepBestand(B.laatste.pad); });
   $('#betToon').onclick = () => B.laatste && api.toonBestand(B.laatste.pad);
-  $('#betRabo').onclick = () => { laadRabo(); const p = $('#betRaboPanel'); p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1200); };
+  $('#betRabo').onclick = () => { sluitFactuur(); laadRabo(); const p = $('#betRaboPanel'); p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1200); };
   $('#betSluit').onclick = () => { B.laatste = null; betSave(); renderKlaar(); };
   initBetSplit();
   betalenHerstel();
