@@ -56,7 +56,7 @@ uitvoerdatum, opgeslagen in Downloads; als bestand naar Rabobank te slepen (`sta
 Veiligheid: een rekeningnummer dat niet bekend is (eerder betaald of uit een ingelezen Rabobank-CSV) wordt nooit vanzelf
 aangevinkt; facturen die al in een eerder betaalbestand zaten worden gemarkeerd. Eigen rekening (naam, IBAN, BIC) staat
 alleen lokaal in de instellingen, **nooit in deze openbare repo**. Gegevens: `localStorage` `hoekje-kantoor-betalen`.
-"Bekijken" (v0.12) toont de factuur rechts in het vak van Rabobank (`<webview>` met partitie `factuur` en de ingebouwde pdf-viewer,
+"Bekijken" (v0.12) toont de factuur rechts in het vak van Rabobank (`<webview>` met partitie `persist:factuur` (een niet-bewaarde partitie geeft een leeg vak: de pdf-viewer start daar niet) en de ingebouwde pdf-viewer,
 adres via `pdf-url`); Rabobank blijft verborgen open. "Terug naar Rabobank" of "Rabobank ernaast" zet het terug.
 
 **Boeking voor Exact (v0.13, `app/exact.js`)**: het dashboard leest elke 1,5 s `window.grootboekResultaat()` uit de Grootboek Sorteerder
@@ -71,6 +71,10 @@ Het dashboard vraagt bovenaan "Wachtwoord opslaan?" (Opslaan / Niet nu / Nooit v
 `%LOCALAPPDATA%\HoekjeKantoor`, versleuteld met `safeStorage` (zonder versleuteling niets bewaren). De site komt altijd uit
 `senderFrame.origin`, nooit uit het bericht; het dashboard zelf krijgt alleen sites en gebruikersnamen (lijst bij Instellingen › Gegevens).
 Wachtwoorden nooit loggen, nooit naar Dropbox of Supabase.
+
+**Exact-scherm meten (v0.16, `app/exact-meten.js`)**: voorbereiding op het zelf invullen van een inkoopboeking in Exact.
+Instellingen › "Exact-scherm meten" legt van elke Exact-`<webview>` in alle frames (`mainFrame.framesInSubtree`) de zichtbare velden
+(id, name, label, kolomkop, plek) en knoppen vast, zonder ingevulde waarden, als JSON in Dropbox › Hoekje kantoor › Diagnose (anders Downloads).
 
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,

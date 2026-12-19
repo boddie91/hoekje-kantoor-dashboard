@@ -512,6 +512,30 @@ ipcMain.on('exact-sleep', (e, p) => {
   if (typeof p !== 'string' || path.dirname(p) !== EXACT_MAP || !bestaandBestand(p)) return;
   e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, 'icon.ico')).resize({ width: 32, height: 32 }) });
 });
+// Exact-scherm meten: velden en knoppen van alle Exact-frames, naar Dropbox (Hoekje kantoor/Diagnose) of Downloads.
+ipcMain.handle('exact-meten', async (e) => {
+  if (!win || e.sender !== win.webContents) return { fout: 'niet toegestaan' };
+  const { webContents } = require('electron');
+  const script = require('./exact-meten.js');
+  const schermen = [];
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc.getType() !== 'webview' || !/exactonline\./i.test(wc.getURL())) continue;
+    const frames = [];
+    for (const f of wc.mainFrame.framesInSubtree) {
+      try { const r = await f.executeJavaScript(script); if (r && (r.velden.length || r.knoppen.length)) frames.push(r); } catch (err) { frames.push({ url: short(f.url), fout: err.message }); }
+    }
+    schermen.push({ webview: short(wc.getURL()), frames });
+  }
+  if (!schermen.length) return { fout: 'Er is geen Exact-scherm open in het dashboard.' };
+  const json = JSON.stringify({ versie: app.getVersion(), tijd: new Date().toISOString(), schermen }, null, 1);
+  const db = dropboxMap();
+  const dir = db ? path.join(db, 'Hoekje kantoor', 'Diagnose') : app.getPath('downloads');
+  fs.mkdirSync(dir, { recursive: true });
+  const p = path.join(dir, 'exact-scherm-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json');
+  fs.writeFileSync(p, json);
+  log('exact-meten: bewaard', schermen.length, 'scherm(en)');
+  return { pad: p, dropbox: !!db, aantal: schermen.reduce((n, s) => n + s.frames.reduce((m, f) => m + (f.velden ? f.velden.length : 0), 0), 0) };
+});
 ipcMain.handle('kb-pdf64', (e, p) => (bestaandBestand(p) && /\.pdf$/i.test(p) && fs.statSync(p).size < 30e6 ? fs.readFileSync(p).toString('base64') : null));
 
 /* ---------- Reservekopie van de boekingsregels in Dropbox ---------- */

@@ -532,7 +532,7 @@ async function toonFactuur(r) {
   const pane = $('#betPdfPane');
   if (!factuurWv) {
     pane.innerHTML = '';
-    factuurWv = el('webview', { src: url, partition: 'factuur', plugins: true });
+    factuurWv = el('webview', { src: url, partition: 'persist:factuur', plugins: true });
     pane.append(factuurWv);
   } else {
     factuurWv.loadURL(url);

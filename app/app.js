@@ -583,6 +583,14 @@ function initSettings() {
     };
     $('#msOntkoppel').onclick = async () => { await api.msOntkoppel(); toon(); };
   }
+  if (api && api.exactMeten) {
+    $('#exactMeten').onclick = async () => {
+      $('#exactMetenMsg').textContent = 'Bezig…';
+      const r = await api.exactMeten();
+      $('#exactMetenMsg').textContent = r.fout ? r.fout
+        : `Klaar: ${r.aantal} velden vastgelegd` + (r.dropbox ? ' in Dropbox › Hoekje kantoor › Diagnose.' : ' in Downloads.') + ' Laat het Claude weten.';
+    };
+  }
   if (api && api.toonReservekopie) {
     $('#kopieStatus').textContent = S.kopieStatus || 'Nog geen reservekopie gemaakt.';
     $('#kopieToon').onclick = () => api.toonReservekopie();
