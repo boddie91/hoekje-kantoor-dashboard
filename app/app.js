@@ -339,7 +339,7 @@ async function maakReservekopie() {
 setTimeout(maakReservekopie, 30000);
 setInterval(maakReservekopie, 5 * 60 * 1000);
 
-/* ---------- Boeking voor Exact: uitkomst van de Grootboek Sorteerder als sleepbare pdf/Excel ----------
+/* ---------- Boeking voor Exact: uitkomst van de Grootboek Sorteerder als sleepbare pdf ----------
    De Sorteerder geeft via window.grootboekResultaat() leverancier, factuurnummer, -datum, netto totaal en de
    subtotalen per grootboek. Elke 1,5 s kijken of dat veranderd is; zo ja, maakt het hoofdproces de bestanden. */
 let exactLaatste = null;
@@ -368,7 +368,7 @@ async function exactBijwerken() {
 }
 const bedragNL = (n) => Number(n || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 setInterval(exactBijwerken, 1500);
-for (const [id, soort] of [['#gbExactPdf', 'pdf'], ['#gbExactXlsx', 'xlsx']]) {
+for (const [id, soort] of [['#gbExactPdf', 'pdf']]) {
   $(id).addEventListener('dragstart', (e) => { e.preventDefault(); if (exactPaden) window.hoekje.exactSleep(exactPaden[soort]); });
 }
 
