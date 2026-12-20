@@ -151,6 +151,7 @@ function setFocus(f) {
 }
 function show(id) {
   current = id;
+  if (typeof welkomScherm === 'function') welkomScherm(id);
   const viewId = id in FOCUS ? 'overzicht' : id;
   if (viewId === 'overzicht') setFocus(id in FOCUS ? id : '');
   document.querySelectorAll('.view').forEach((s) => s.classList.toggle('active', s.id === 'view-' + viewId));
@@ -383,7 +384,10 @@ $('#gbExactInvullen').onclick = async () => {
   knop.disabled = true;
   knop.textContent = 'Bezig met invullen…';
   try {
-    if (await vulExactIn() && exactPaden && typeof kzMarkeerIngevuld === 'function') kzMarkeerIngevuld({ leverancier: exactPaden.leverancier, factuurnummer: exactPaden.referentie });
+    if (await vulExactIn() && exactPaden) {
+      if (typeof kzMarkeerIngevuld === 'function') kzMarkeerIngevuld({ leverancier: exactPaden.leverancier, factuurnummer: exactPaden.referentie });
+      if (typeof activiteit === 'function') activiteit('In Exact gezet: ' + (exactPaden.omschrijving || 'factuur'), 'overzicht');
+    }
   } finally { knop.disabled = false; knop.textContent = 'Invullen in Exact'; }
 };
 for (const [id, soort] of [['#gbExactPdf', 'pdf']]) {
@@ -600,6 +604,10 @@ function initSettings() {
       if (r.fout) $('#msStatus').textContent = r.fout; else toon();
     };
     $('#msOntkoppel').onclick = async () => { await api.msOntkoppel(); toon(); };
+  }
+  if (api && api.achtergrond) {
+    api.achtergrond().then((r) => { if (r) $('#achtergrondAan').checked = r.aan; });
+    $('#achtergrondAan').onchange = (e) => api.achtergrond(e.target.checked);
   }
   if (api && api.exactMeten) {
     $('#exactMeten').onclick = async () => {

@@ -227,7 +227,7 @@ async function voegToe(paden, opties = {}) {
     msg.textContent = 'Bezig met lezen: ' + p.split(/[\\/]/).pop();
     const res = await api.pdfTekst(p);
     const f = res.tekst ? leesFactuur(res.tekst, S.betaalIban) : { iban: '', bedrag: 0, nummer: '', naam: '', factuurdatum: '', vervaldatum: '', termijn: 0, kenmerk: '', incasso: false };
-    const rij = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pad: p, bestand: meta ? meta.naam : p.split(/[\\/]/).pop(), ...f, leesfout: !!res.fout };
+    const rij = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), toegevoegd: Date.now(), pad: p, bestand: meta ? meta.naam : p.split(/[\\/]/).pop(), ...f, leesfout: !!res.fout };
     if (meta) {
       rij.mail = { id: meta.mailId || '', van: meta.van, adres: meta.vanAdres || '', onderwerp: meta.onderwerp, datum: meta.datum };
       if (!res.fout) B.verwerkt[meta.sleutel] = 1; // onleesbaar? volgende keer opnieuw proberen
@@ -446,6 +446,7 @@ async function maakBetaalbestand() {
   }
   B.rijen = B.rijen.filter((r) => !rijen.includes(r));
   B.laatste = { pad: res.pad, naam, aantal: rijen.length, totaal: rijen.reduce((s, r) => s + Number(r.bedrag), 0) };
+  if (typeof activiteit === 'function') activiteit(`Betaalbestand gemaakt: ${rijen.length} ${rijen.length === 1 ? 'betaling' : 'betalingen'}, ${euro(B.laatste.totaal)}`, 'betalen');
   betSave();
   betalenReservekopie();
   msg.textContent = '';

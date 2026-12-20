@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, shell, ipcMain, net, dialog, nativeImage, safeStorage, clipboard } = require('electron');
+const { app, BrowserWindow, session, shell, ipcMain, net, dialog, nativeImage, safeStorage, clipboard, Tray, Menu, Notification } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
@@ -67,6 +67,8 @@ async function checkUpdate() {
     log('update: bijgewerkt', changed.map((f) => f.name));
     updateReady = true;
     if (win && !win.isDestroyed()) win.webContents.send('update-klaar');
+    // Staat het venster verborgen (achtergrond), dan meteen stil herstarten met de nieuwe versie.
+    if (win && !win.isDestroyed() && !win.isVisible()) { log('update: stil herstarten op de achtergrond'); herstart(true); }
     return 'klaar';
   } catch (e) {
     log('update: fout', e.message, e.cause ? String(e.cause.code || e.cause.message || e.cause) : '');
@@ -78,7 +80,75 @@ async function checkUpdate() {
 
 ipcMain.handle('zoek-update', () => checkUpdate());
 ipcMain.handle('versie', () => app.getVersion());
-ipcMain.on('herstart', () => { app.relaunch(); app.exit(0); });
+function herstart(verborgen) {
+  const args = process.argv.slice(1).filter((a) => a !== '--verborgen');
+  app.relaunch({ args: verborgen ? [...args, '--verborgen'] : args });
+  app.exit(0);
+}
+ipcMain.on('herstart', () => herstart(false));
+
+/* ---------- Op de achtergrond blijven draaien (v0.20) ----------
+   Start met Windows (verborgen) en blijft na het sluiten van het venster in het systeemvak, zodat facturen
+   ook klaargezet worden als het dashboard niet open staat. Instelling in achtergrond.json; standaard aan. */
+const ACHTERGROND_FILE = path.join(DATADIR, 'achtergrond.json');
+let achtergrond = { aan: true, uitlegGezien: false };
+try { achtergrond = Object.assign(achtergrond, JSON.parse(fs.readFileSync(ACHTERGROND_FILE, 'utf8'))); } catch (e) {}
+const bewaarAchtergrond = () => { try { fs.writeFileSync(ACHTERGROND_FILE, JSON.stringify(achtergrond)); } catch (e) {} };
+function zetOpstarten() {
+  if (process.platform !== 'win32') return;
+  try { app.setLoginItemSettings({ openAtLogin: !!achtergrond.aan, args: ['--verborgen'] }); } catch (e) { log('opstarten: fout', e.message); }
+}
+let tray = null;
+let stoppen = false;
+function toonVenster() {
+  if (!win || win.isDestroyed()) return;
+  if (!win.isVisible()) { win.show(); win.maximize(); }
+  if (win.isMinimized()) win.restore();
+  win.focus();
+}
+function maakTray() {
+  if (tray || process.platform !== 'win32') return;
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.ico')));
+  tray.setToolTip('Hoekje kantoor');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Dashboard openen', click: toonVenster },
+    { type: 'separator' },
+    { label: 'Afsluiten (stopt ook het klaarzetten)', click: () => { stoppen = true; app.quit(); } },
+  ]));
+  tray.on('click', toonVenster);
+}
+ipcMain.handle('achtergrond', (e, aan) => {
+  if (!win || e.sender !== win.webContents) return null;
+  if (typeof aan === 'boolean') { achtergrond.aan = aan; bewaarAchtergrond(); zetOpstarten(); }
+  return { aan: achtergrond.aan };
+});
+// Melding van Windows, bijv. "2 nieuwe facturen klaar voor Exact" (alleen als het venster niet zichtbaar is).
+ipcMain.on('melding', (e, titel, tekst) => {
+  if (!win || e.sender !== win.webContents || (win.isVisible() && win.isFocused()) || !Notification.isSupported()) return;
+  const n = new Notification({ title: String(titel).slice(0, 80), body: String(tekst).slice(0, 200), icon: path.join(__dirname, 'icon.ico') });
+  n.on('click', toonVenster);
+  n.show();
+});
+ipcMain.on('tray-tekst', (e, tekst) => { if (tray) tray.setToolTip(('Hoekje kantoor' + (tekst ? ' – ' + tekst : '')).slice(0, 120)); });
+
+/* ---------- Factuur bekijken of printen in een eigen venster (ingebouwde pdf-viewer) ---------- */
+function pdfVenster(p, zichtbaar) {
+  const w = new BrowserWindow({ show: zichtbaar, width: 900, height: 1100, title: path.basename(p), autoHideMenuBar: true,
+    icon: path.join(__dirname, 'icon.ico'), webPreferences: { plugins: true, partition: 'persist:factuur' } });
+  w.loadURL(pathToFileURL(p).href);
+  return w;
+}
+ipcMain.on('pdf-bekijk', (e, p) => { if (isPdf(p)) pdfVenster(p, true); });
+ipcMain.on('pdf-print', (e, p) => {
+  if (!isPdf(p)) return;
+  const w = pdfVenster(p, false);
+  w.webContents.once('did-finish-load', () => setTimeout(() => {
+    w.webContents.print({ silent: false, printBackground: true }, (ok, fout) => {
+      if (!ok && fout && fout !== 'cancelled') log('printen: fout', fout);
+      w.destroy();
+    });
+  }, 1500));
+});
 
 /* ---------- Betalen: pdf's lezen en betaalbestanden bewaren ---------- */
 let pdfjs = null;
@@ -638,7 +708,9 @@ const cleanUA = (ua) => ua.replace(/\s(Electron|hoekje-kantoor|HoekjeKantoor|Hoe
 
 let win;
 function createWindow() {
+  const verborgen = process.argv.includes('--verborgen');
   win = new BrowserWindow({
+    show: !verborgen,
     width: 1440,
     height: 900,
     title: 'Hoekje kantoor',
@@ -653,12 +725,23 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
     },
   });
-  win.maximize();
+  if (!verborgen) win.maximize();
+  win.on('close', (ev) => {
+    if (stoppen || !achtergrond.aan) return;
+    ev.preventDefault();
+    win.hide();
+    if (!achtergrond.uitlegGezien && Notification.isSupported()) {
+      achtergrond.uitlegGezien = true; bewaarAchtergrond();
+      new Notification({ title: 'Hoekje kantoor draait op de achtergrond', body: 'Nieuwe facturen worden klaargezet. Openen of afsluiten via het pictogram rechtsonder bij de klok.', icon: path.join(__dirname, 'icon.ico') }).show();
+    }
+  });
+  win.on('show', () => { if (!win.isDestroyed()) win.webContents.send('venster-getoond'); });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.once('did-finish-load', () => { if (updateReady) win.webContents.send('update-klaar'); });
 }
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', toonVenster);
+app.on('before-quit', () => { stoppen = true; });
 
 app.whenReady().then(() => {
   const ua = cleanUA(app.userAgentFallback);
@@ -696,6 +779,8 @@ app.whenReady().then(() => {
     });
   });
   createWindow();
+  maakTray();
+  zetOpstarten();
   setTimeout(checkUpdate, 8000);
   setInterval(checkUpdate, 3 * 60 * 60 * 1000);
 });

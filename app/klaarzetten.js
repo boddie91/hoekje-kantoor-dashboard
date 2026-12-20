@@ -14,6 +14,10 @@ function kzSave() { try { localStorage.setItem(KZ_STORE, JSON.stringify(KZ)); } 
 let kzBezig = false;
 let kzStatus = '';
 
+const KZ_ICON = {
+  oog: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  print: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>',
+};
 const kzNaam = (r) => [r.leverancier, r.factuurnummer].filter(Boolean).join(' ') || 'Factuur';
 
 async function kzSorteerder() {
@@ -61,7 +65,7 @@ async function klaarZoek(handmatig) {
       if (KZ.gezien[b.sleutel]) continue;
       const afzender = [b.van, b.vanAdres, b.onderwerp].join(' ').toLowerCase();
       if (!lijktLeverancier(afzender)) continue;
-      const it = { id: b.sleutel, pad: b.pad, naam: b.naam, mailId: b.mailId || '', van: b.van, datum: b.datum, afzender, status: 'klaar' };
+      const it = { id: b.sleutel, toegevoegd: Date.now(), pad: b.pad, naam: b.naam, mailId: b.mailId || '', van: b.van, datum: b.datum, afzender, status: 'klaar' };
       const r = await kzSorteer(wv, it);
       KZ.gezien[b.sleutel] = Date.now();
       // Alleen echte facturen van een bekende leverancier (bijv. geen algemene voorwaarden of een overzicht).
@@ -79,7 +83,11 @@ async function klaarZoek(handmatig) {
     for (const k of Object.keys(KZ.gezien)) if (nu - KZ.gezien[k] > 120 * 864e5) delete KZ.gezien[k];
     KZ.laatste = nu;
     kzStatus = 'Laatst gezocht om ' + new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + (nieuw ? ` · ${nieuw} nieuw` : '');
-    if (nieuw && !handmatig) toast(`${nieuw} nieuwe ${nieuw === 1 ? 'factuur staat' : 'facturen staan'} klaar voor Exact`);
+    if (nieuw && !handmatig) {
+      const tekst = `${nieuw} nieuwe ${nieuw === 1 ? 'factuur staat' : 'facturen staan'} klaar voor Exact`;
+      toast(tekst);
+      api.melding && api.melding('Hoekje kantoor', tekst);
+    }
   } catch (e) {
     kzStatus = 'Er ging iets mis bij het klaarzetten.';
   } finally {
@@ -100,7 +108,10 @@ async function kzZetInExact(it, knop) {
       toast(`${it.res.nietHerkend} ${it.res.nietHerkend === 1 ? 'regel is' : 'regels zijn'} nog niet herkend. Klik op "Openen", wijs ze toe in de Sorteerder en gebruik daarna "Invullen in Exact" in de blauwe balk.`, true);
       return;
     }
-    if (await vulExactIn(it.res)) { it.status = 'ingevuld'; it.ingevuld = Date.now(); kzSave(); }
+    if (await vulExactIn(it.res)) {
+      it.status = 'ingevuld'; it.ingevuld = Date.now(); kzSave();
+      if (typeof activiteit === 'function') activiteit('In Exact gezet: ' + kzNaam(it.res), 'overzicht');
+    }
   } finally { renderKlaarLijst(); }
 }
 // Na "Invullen in Exact" vanuit de balk: dezelfde factuur in de lijst ook als ingevuld markeren.
@@ -114,8 +125,10 @@ function renderKlaarLijst() {
   if (!box) return;
   const open = KZ.items.filter((x) => x.status !== 'ingevuld').length;
   $('#klaarTel').textContent = open;
+  if (window.hoekje && window.hoekje.trayTekst) window.hoekje.trayTekst(open ? `${open} ${open === 1 ? 'factuur' : 'facturen'} klaar voor Exact` : '');
   $('#klaarStatus').textContent = kzStatus;
   $('#klaarZoek').disabled = kzBezig;
+  $('#klaarToon').hidden = !KZ.items.length;
   const ul = $('#klaarItems');
   ul.innerHTML = '';
   for (const it of KZ.items) {
@@ -134,6 +147,8 @@ function renderKlaarLijst() {
         it.status === 'ingevuld' ? el('span', { class: 'small ok' }, 'In Exact gezet') : ''),
       it.status === 'klaar' ? knop : '',
       pdf,
+      el('button', { class: 'icon', 'aria-label': 'Originele factuur bekijken', title: 'Originele factuur bekijken', html: KZ_ICON.oog, onclick: () => window.hoekje.pdfBekijk(it.pad) }),
+      el('button', { class: 'icon', 'aria-label': 'Originele factuur printen', title: 'Originele factuur printen', html: KZ_ICON.print, onclick: () => window.hoekje.pdfPrint(it.pad) }),
       el('button', { class: 'btn', title: 'Openen in de Grootboek Sorteerder', onclick: () => naarGrootboek({ pad: it.pad, naam: it.naam }, true) }, 'Openen'),
       el('button', { class: 'icon', 'aria-label': 'Uit de lijst halen', title: 'Uit de lijst halen', html: KB_ICON.weg,
         onclick: () => { KZ.items = KZ.items.filter((x) => x !== it); kzSave(); renderKlaarLijst(); } })));
@@ -144,6 +159,7 @@ function renderKlaarLijst() {
 (function kzStart() {
   if (!$('#klaarLijst')) return;
   $('#klaarZoek').onclick = (e) => { e.preventDefault(); klaarZoek(true); };
+  $('#klaarToon').onclick = (e) => { e.preventDefault(); open('grootboek'); };
   renderKlaarLijst();
   setTimeout(() => klaarZoek(false), 25000);
   setInterval(() => klaarZoek(false), 30 * 60 * 1000);

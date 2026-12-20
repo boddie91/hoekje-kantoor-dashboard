@@ -92,6 +92,14 @@ in de Sorteerder-webview (nieuwste regels uit localStorage, scherm verandert nie
 (sorteert eerst opnieuw; weigert bij niet-herkende regels), pdf los slepen (bijlage), "Openen" in de Sorteerder. Ontdubbeld op leverancier + factuurnummer.
 Invullen: koppel = `totaalIncl` van de factuur (`extractTotaalIncl`), anders regels + Exact-btw; na het invullen controle per regel op btw-code en bedrag.
 
+**Achtergrond, bekijken/printen, welkom (v0.20)**: `achtergrond.json` (standaard aan): opstarten met Windows (`setLoginItemSettings`,
+`--verborgen` = venster niet tonen), venster sluiten = verbergen, pictogram in het systeemvak (openen / afsluiten). Een update terwijl het venster
+verborgen is: meteen stil herstarten (`herstart(true)`). Meldingen van Windows bij nieuwe facturen klaar (`melding`, alleen als het venster niet actief is).
+Klaar-lijst: oog = pdf in eigen venster (`pdf-bekijk`), printer = verborgen venster + `webContents.print` (`pdf-print`). Op het overzicht alleen
+"Klaar voor Exact (n) · Toon lijst"; de lijst zelf als de Sorteerder groot open staat. `app/welkom.js`: na ≥2 uur niet zichtbaar een
+welkom-venster (nieuw te betalen, nieuw klaar voor Exact, vandaag op de lijst, hier was je gebleven = `activiteit()` + laatste scherm).
+Testen in de sandbox: altijd op een kopie van `app/` en met `checkUpdate` uit, anders overschrijft de updater de werkmap.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot

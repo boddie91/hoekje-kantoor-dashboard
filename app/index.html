@@ -101,7 +101,8 @@
             <details class="klaar" id="klaarLijst" open>
               <summary><strong>Klaar voor Exact (<span id="klaarTel">0</span>)</strong>
                 <span class="small" id="klaarStatus" role="status"></span>
-                <button class="btn small-btn" id="klaarZoek" title="Nu in je mail zoeken naar nieuwe facturen">Nu zoeken</button></summary>
+                <button class="btn small-btn" id="klaarZoek" title="Nu in je mail zoeken naar nieuwe facturen">Nu zoeken</button>
+                <button class="btn primary small-btn" id="klaarToon">Toon lijst</button></summary>
               <ul id="klaarItems"></ul>
             </details>
             <div class="gb-exact" id="gbExact" hidden>
@@ -360,6 +361,11 @@
         </section>
 
         <section class="card">
+          <h2>Op de achtergrond</h2>
+          <label class="check"><input type="checkbox" id="achtergrondAan"> Dashboard starten met Windows en op de achtergrond laten doorwerken</label>
+          <p class="small">Dan zet het dashboard ook nieuwe facturen klaar als het venster dicht is. Sluit je het venster, dan blijft het dashboard draaien als pictogram rechtsonder bij de klok; daar kun je het ook helemaal afsluiten. Staan er nieuwe facturen klaar, dan krijg je een melding van Windows.</p>
+        </section>
+        <section class="card">
           <h2>Gegevens</h2>
           <h3>Opgeslagen wachtwoorden</h3>
           <p class="small">Log je in op een website in het dashboard, dan vraagt het dashboard bovenaan of het wachtwoord bewaard mag worden. De volgende keer vult het dashboard je gegevens zelf in. Wachtwoorden staan alleen op deze computer, versleuteld met Windows; niet in Dropbox en niet online.</p>
@@ -388,11 +394,18 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<dialog class="welkom" id="welkom" aria-labelledby="welkomTitel">
+  <h2 id="welkomTitel">Welkom terug</h2>
+  <p class="small" id="welkomSinds"></p>
+  <div id="welkomInhoud"></div>
+  <div class="row end"><button class="btn primary" id="welkomSluit">Aan de slag</button></div>
+</dialog>
 <script src="app.js"></script>
 <script src="betalen.js"></script>
 <script src="transacties.js"></script>
 <script src="klembord.js"></script>
 <script src="todo.js"></script>
 <script src="klaarzetten.js"></script>
+<script src="welkom.js"></script>
 </body>
 </html>
