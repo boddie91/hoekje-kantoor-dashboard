@@ -298,6 +298,7 @@ function renderBetalen() {
       el('td', {}, veld(r, 'iban', { label: 'Rekeningnummer', extra: { class: 'mono', value: ibanMooi(r.iban) } }), el('div', { class: 'sub ' + st.cls }, st.tekst)),
       el('td', { class: 'acts' },
         el('button', { class: 'btn', title: 'Factuur rechts tonen', onclick: () => toonFactuur(r) }, 'Bekijken'),
+        r.mail && r.mail.id ? el('button', { class: 'icon' + (r.id === bekekenId && bekekenWat === 'mail' ? ' aan' : ''), 'aria-label': 'Originele mail rechts tonen', title: 'Originele mail rechts tonen', html: MAIL_OOG, onclick: () => toonMail(r) }) : null,
         el('button', { class: 'btn', title: 'Deze factuur is al betaald: uit de lijst halen en onthouden', onclick: () => markeerBetaald(r) }, 'Al betaald'),
         el('button', { class: 'btn', title: 'Deze leverancier incasseert: nu en voortaan overslaan', onclick: () => markeerIncasso(r) }, 'Incasso'),
         el('button', { class: 'icon', 'aria-label': 'Verwijderen uit de lijst', title: 'Uit de lijst halen', html: ICON.trash, onclick: () => { B.rijen = B.rijen.filter((x) => x !== r); betSave(); renderBetalen(); } }))));
@@ -533,9 +534,22 @@ function laadRabo() {
   const t = raboTab();
   makeWeb($('#betRaboPane'), t ? t.url : '', { address: true });
 }
-/* ---------- Factuur rechts tonen (in plaats van Rabobank; Rabobank blijft op de achtergrond open) ---------- */
+/* ---------- Factuur of mail rechts tonen (in plaats van Rabobank; Rabobank blijft op de achtergrond open) ---------- */
 let bekekenId = null;
+let bekekenWat = null; // 'pdf' of 'mail'
 let factuurWv = null;
+let mailWv = null;
+const MAIL_OOG = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+function rechtsTonen(wat, titel) {
+  $('#betPanelTitel').textContent = titel;
+  $('#betRaboPane').hidden = wat !== 'rabo';
+  $('#betRaboFull').hidden = wat !== 'rabo';
+  $('#betPdfPane').hidden = wat !== 'pdf';
+  $('#betPdfExtern').hidden = wat !== 'pdf';
+  $('#betMailPane').hidden = wat !== 'mail';
+  $('#betMailOutlook').hidden = wat !== 'mail';
+  $('#betPdfSluit').hidden = wat === 'rabo';
+}
 async function toonFactuur(r) {
   const url = api.pdfUrl ? await api.pdfUrl(r.pad) : null;
   if (!url) { $('#betMsg').textContent = 'De pdf is niet meer te vinden: ' + (r.bestand || r.pad); return; }
@@ -547,25 +561,44 @@ async function toonFactuur(r) {
   } else {
     factuurWv.loadURL(url);
   }
-  bekekenId = r.id;
-  $('#betPanelTitel').textContent = 'Factuur ' + (r.naam || r.bestand || '');
-  $('#betRaboPane').hidden = true;
-  $('#betRaboFull').hidden = true;
-  pane.hidden = false;
-  $('#betPdfSluit').hidden = false;
-  $('#betPdfExtern').hidden = false;
+  bekekenId = r.id; bekekenWat = 'pdf';
+  rechtsTonen('pdf', 'Factuur ' + (r.naam || r.bestand || ''));
   $('#betPdfExtern').onclick = () => api.openBestand(r.pad);
   renderBetalen();
 }
+async function toonMail(r) {
+  if (!r.mail || !r.mail.id || !api.mailWeergave) return;
+  const pane = $('#betMailPane');
+  bekekenId = r.id; bekekenWat = 'mail';
+  rechtsTonen('mail', 'Mail van ' + (r.mail.van || r.naam || ''));
+  $('#betMailOutlook').disabled = true;
+  if (!mailWv) pane.innerHTML = '';
+  const laden = el('p', { class: 'small mail-laden' }, 'Mail ophalen…');
+  pane.querySelectorAll('.mail-laden').forEach((x) => x.remove());
+  pane.prepend(laden);
+  renderBetalen();
+  const res = await api.mailWeergave(r.mail.id);
+  laden.remove();
+  if (bekekenId !== r.id || bekekenWat !== 'mail') return; // intussen iets anders aangeklikt
+  if (!res || res.fout) {
+    if (mailWv) { mailWv.remove(); mailWv = null; }
+    pane.innerHTML = '';
+    pane.append(el('p', { class: 'small mail-fout' }, 'Kon de mail niet tonen: ' + ((res && res.fout) || 'onbekende fout')));
+    return;
+  }
+  if (!mailWv) {
+    mailWv = el('webview', { src: res.url, partition: 'persist:mailweergave', webpreferences: 'javascript=no' });
+    pane.append(mailWv);
+  } else {
+    mailWv.loadURL(res.url);
+  }
+  $('#betMailOutlook').disabled = !res.link;
+  $('#betMailOutlook').onclick = () => res.link && openInOutlook(res.link);
+}
 function sluitFactuur() {
-  if ($('#betPdfPane').hidden) return;
-  bekekenId = null;
-  $('#betPanelTitel').textContent = 'Rabobank';
-  $('#betPdfPane').hidden = true;
-  $('#betPdfSluit').hidden = true;
-  $('#betPdfExtern').hidden = true;
-  $('#betRaboPane').hidden = false;
-  $('#betRaboFull').hidden = false;
+  if (!bekekenWat) return;
+  bekekenId = null; bekekenWat = null;
+  rechtsTonen('rabo', 'Rabobank');
   renderBetalen();
 }
 function betLayout() {

@@ -100,6 +100,12 @@ Klaar-lijst: oog = pdf in eigen venster (`pdf-bekijk`), printer = verborgen vens
 welkom-venster (nieuw te betalen, nieuw klaar voor Exact, vandaag op de lijst, hier was je gebleven = `activiteit()` + laatste scherm).
 Testen in de sandbox: altijd op een kopie van `app/` en met `checkUpdate` uit, anders overschrijft de updater de werkmap.
 
+**Mail rechts in Betalen (v0.21)**: per rij met `r.mail.id` (facturen uit "Zoek facturen in mijn mail", vanaf v0.18) een oog-knop die de
+originele mail rechts toont, in plaats van Rabobank (`rechtsTonen('rabo'|'pdf'|'mail')`). `mail-weergave` (alleen hoofdvenster) haalt de mail
+via Graph, zet ingesloten plaatjes (`cid:`) om naar data-url's, noemt de bijlagen in de kop en schrijft een html-bestand in `mail-html` met
+CSP zonder scripts en `<base target=_blank>` (links openen als pop-up). De webview (`persist:mailweergave`) staat met `javascript=no`.
+Knop "Openen in Outlook" gebruikt de `webLink` van de mail.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot

@@ -452,6 +452,47 @@ async function mailAlsPdf(id) {
   return pad;
 }
 
+// Een mail rechts in Betalen tonen: als los html-bestand zonder scripts (CSP + javascript uit in de webview).
+// Links openen als pop-up (base target), ingesloten plaatjes (cid:) worden meegenomen.
+const MAILHTML = path.join(DATADIR, 'mail-html');
+ipcMain.handle('mail-weergave', async (e, id) => {
+  if (!win || e.sender !== win.webContents) return { fout: 'Niet toegestaan' };
+  try {
+    if (!/^[\w=+\-/]+$/.test(String(id || ''))) return { fout: 'Ongeldige mail' };
+    msLaad();
+    fs.mkdirSync(MAILHTML, { recursive: true });
+    const pad = path.join(MAILHTML, crypto.createHash('sha1').update(id).digest('hex').slice(0, 16) + '.html');
+    const m = await graph(`/me/messages/${encodeURIComponent(id)}?$select=subject,from,toRecipients,receivedDateTime,body,webLink,hasAttachments`);
+    let body = m.body && m.body.contentType === 'html' ? String(m.body.content || '') : `<pre style="white-space:pre-wrap;font:14px Segoe UI,Arial">${escHtml(m.body && m.body.content)}</pre>`;
+    let bijlagen = [];
+    if (m.hasAttachments || /cid:/i.test(body)) {
+      try {
+        const a = await graph(`/me/messages/${encodeURIComponent(id)}/attachments`);
+        for (const x of a.value || []) {
+          if (x.isInline && x.contentId && x.contentBytes && x.size < 3e6 && /^image\//.test(x.contentType || '')) {
+            const cid = String(x.contentId).replace(/^<|>$/g, '');
+            body = body.split('cid:' + cid).join(`data:${x.contentType};base64,${x.contentBytes}`);
+          } else if (!x.isInline) bijlagen.push(x.name || 'bijlage');
+        }
+      } catch (err) { log('mail-weergave: bijlagen', err.message); }
+    }
+    const adres = (r) => (r && r.emailAddress ? `${escHtml(r.emailAddress.name || '')} &lt;${escHtml(r.emailAddress.address)}&gt;` : '');
+    const kop = `<div style="font:13px/1.5 Segoe UI,Arial,sans-serif;color:#222;background:#f4f1ea;border-bottom:1px solid #ccc;padding:12px 16px;margin:-16px -16px 16px">
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px">${escHtml(m.subject || '(geen onderwerp)')}</div>
+      <div>Van: ${adres(m.from)}</div>
+      <div>Aan: ${(m.toRecipients || []).map(adres).join(', ')}</div>
+      <div>Ontvangen: ${escHtml(new Date(m.receivedDateTime).toLocaleString('nl-NL'))}</div>
+      ${bijlagen.length ? `<div>Bijlagen: ${bijlagen.map(escHtml).join(', ')}</div>` : ''}</div>`;
+    const csp = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:";
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"></head><body style="margin:16px;background:#fff">${kop}${body}</body></html>`;
+    fs.writeFileSync(pad, html);
+    return { url: pathToFileURL(pad).href, link: m.webLink || '', onderwerp: m.subject || '' };
+  } catch (err) {
+    log('mail-weergave: fout', err.message);
+    return { fout: /404|not found/i.test(err.message) ? 'Deze mail is niet meer te vinden (verwijderd of verplaatst?).' : err.message };
+  }
+});
+
 // Alle gevonden facturen samenvoegen tot één pdf in Downloads en die openen, om in één keer af te drukken.
 ipcMain.handle('facturen-pdf', async (e, items, naam) => {
   try {
