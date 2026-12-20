@@ -298,10 +298,11 @@ function renderBetalen() {
       el('td', {}, veld(r, 'iban', { label: 'Rekeningnummer', extra: { class: 'mono', value: ibanMooi(r.iban) } }), el('div', { class: 'sub ' + st.cls }, st.tekst)),
       el('td', { class: 'acts' },
         el('button', { class: 'btn', title: 'Factuur rechts tonen', onclick: () => toonFactuur(r) }, 'Bekijken'),
-        r.mail && r.mail.id ? el('button', { class: 'icon' + (r.id === bekekenId && bekekenWat === 'mail' ? ' aan' : ''), 'aria-label': 'Originele mail rechts tonen', title: 'Originele mail rechts tonen', html: MAIL_OOG, onclick: () => toonMail(r) }) : null,
+        r.mail && r.mail.id ? el('button', { class: 'btn mailknop' + (mailOpen.has(r.id) ? ' aan' : ''), 'aria-expanded': mailOpen.has(r.id) ? 'true' : 'false', title: 'Originele mail onder deze regel tonen', html: MAIL_OOG + '<span>Mail</span>', onclick: () => wisselMail(r) }) : null,
         el('button', { class: 'btn', title: 'Deze factuur is al betaald: uit de lijst halen en onthouden', onclick: () => markeerBetaald(r) }, 'Al betaald'),
         el('button', { class: 'btn', title: 'Deze leverancier incasseert: nu en voortaan overslaan', onclick: () => markeerIncasso(r) }, 'Incasso'),
         el('button', { class: 'icon', 'aria-label': 'Verwijderen uit de lijst', title: 'Uit de lijst halen', html: ICON.trash, onclick: () => { B.rijen = B.rijen.filter((x) => x !== r); betSave(); renderBetalen(); } }))));
+    if (r.mail && r.mail.id && mailOpen.has(r.id)) body.append(mailRij(r));
   }
   $('#betEmpty').hidden = B.rijen.length > 0;
   $('#betTable').hidden = B.rijen.length === 0;
@@ -536,9 +537,8 @@ function laadRabo() {
 }
 /* ---------- Factuur of mail rechts tonen (in plaats van Rabobank; Rabobank blijft op de achtergrond open) ---------- */
 let bekekenId = null;
-let bekekenWat = null; // 'pdf' of 'mail'
+let bekekenWat = null; // 'pdf' als er rechts een factuur staat
 let factuurWv = null;
-let mailWv = null;
 const MAIL_OOG = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 function rechtsTonen(wat, titel) {
   $('#betPanelTitel').textContent = titel;
@@ -546,8 +546,6 @@ function rechtsTonen(wat, titel) {
   $('#betRaboFull').hidden = wat !== 'rabo';
   $('#betPdfPane').hidden = wat !== 'pdf';
   $('#betPdfExtern').hidden = wat !== 'pdf';
-  $('#betMailPane').hidden = wat !== 'mail';
-  $('#betMailOutlook').hidden = wat !== 'mail';
   $('#betPdfSluit').hidden = wat === 'rabo';
 }
 async function toonFactuur(r) {
@@ -566,34 +564,34 @@ async function toonFactuur(r) {
   $('#betPdfExtern').onclick = () => api.openBestand(r.pad);
   renderBetalen();
 }
-async function toonMail(r) {
-  if (!r.mail || !r.mail.id || !api.mailWeergave) return;
-  const pane = $('#betMailPane');
-  bekekenId = r.id; bekekenWat = 'mail';
-  rechtsTonen('mail', 'Mail van ' + (r.mail.van || r.naam || ''));
-  $('#betMailOutlook').disabled = true;
-  if (!mailWv) pane.innerHTML = '';
-  const laden = el('p', { class: 'small mail-laden' }, 'Mail ophalen…');
-  pane.querySelectorAll('.mail-laden').forEach((x) => x.remove());
-  pane.prepend(laden);
+/* ---------- Originele mail uitklappen onder de rij (Rabobank blijft rechts staan) ---------- */
+const mailOpen = new Set();      // rij-id's die uitgeklapt zijn
+const mailCache = {};            // mail-id → { url, link } of { fout }
+function wisselMail(r) {
+  if (mailOpen.has(r.id)) mailOpen.delete(r.id); else mailOpen.add(r.id);
   renderBetalen();
-  const res = await api.mailWeergave(r.mail.id);
-  laden.remove();
-  if (bekekenId !== r.id || bekekenWat !== 'mail') return; // intussen iets anders aangeklikt
-  if (!res || res.fout) {
-    if (mailWv) { mailWv.remove(); mailWv = null; }
-    pane.innerHTML = '';
-    pane.append(el('p', { class: 'small mail-fout' }, 'Kon de mail niet tonen: ' + ((res && res.fout) || 'onbekende fout')));
-    return;
+}
+function mailRij(r) {
+  const vak = el('div', { class: 'mail-vak' });
+  const outlook = el('button', { class: 'btn', disabled: true }, 'Openen in Outlook');
+  const kop = el('div', { class: 'mail-kop' },
+    el('button', { class: 'btn', onclick: () => wisselMail(r) }, 'Inklappen'), outlook,
+    el('span', { class: 'small' }, 'Originele mail van ' + (r.mail.van || r.naam || '') + (r.mail.onderwerp ? ' – ' + r.mail.onderwerp : '')));
+  const toon = (res) => {
+    vak.innerHTML = '';
+    vak.classList.toggle('klein', !res || !!res.fout);
+    if (!res || res.fout) { vak.append(el('p', { class: 'small mail-fout' }, 'Kon de mail niet tonen: ' + ((res && res.fout) || 'onbekende fout'))); return; }
+    vak.append(el('webview', { src: res.url, partition: 'persist:mailweergave', webpreferences: 'javascript=no' }));
+    outlook.disabled = !res.link;
+    outlook.onclick = () => res.link && openInOutlook(res.link);
+  };
+  const c = mailCache[r.mail.id];
+  if (c && !c.fout) toon(c);
+  else {
+    vak.append(el('p', { class: 'small mail-laden' }, 'Mail ophalen…'));
+    api.mailWeergave(r.mail.id).then((res) => { mailCache[r.mail.id] = res; if (vak.isConnected) toon(res); });
   }
-  if (!mailWv) {
-    mailWv = el('webview', { src: res.url, partition: 'persist:mailweergave', webpreferences: 'javascript=no' });
-    pane.append(mailWv);
-  } else {
-    mailWv.loadURL(res.url);
-  }
-  $('#betMailOutlook').disabled = !res.link;
-  $('#betMailOutlook').onclick = () => res.link && openInOutlook(res.link);
+  return el('tr', { class: 'mailrij' }, el('td', { colspan: '6' }, el('div', { class: 'mail-uit' }, kop, vak)));
 }
 function sluitFactuur() {
   if (!bekekenWat) return;

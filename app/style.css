@@ -305,10 +305,16 @@ body.dragging.rij{cursor:row-resize}
 .bijna .bt{flex:1;min-width:0;display:flex;flex-direction:column;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bijna .bt .small{color:#4A5361}
 .bijna .btn{min-height:28px;padding:0 8px;font-size:12px}
-/* Mail rechts in Betalen */
-.betalen .acts .icon.aan{background:#DCE6FA;color:#2456C8}
-#betMailPane{position:relative;background:#fff}
-#betMailPane webview{flex:1 1 0;min-height:0;width:100%}
-#betMailPane .mail-laden,#betMailPane .mail-fout{margin:0;padding:12px 16px}
-#betMailPane .mail-laden{position:absolute;top:0;left:0;right:0;background:#fffbe6;z-index:1}
-#betMailPane .mail-fout{color:#a3261b}
+/* Originele mail uitgeklapt onder een rij in Betalen */
+.betalen .acts .mailknop{display:inline-flex;align-items:center;gap:6px}
+.betalen .acts .mailknop svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.betalen .acts .mailknop.aan{background:#DCE6FA;color:#2456C8;border-color:#2456C8}
+#betRows tr.mailrij td{padding:0 12px 14px;background:#F0F4FC}
+.mail-uit{border:1px solid #C9D4EA;border-radius:8px;background:#fff;overflow:hidden}
+.mail-kop{display:flex;justify-content:flex-start;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid #E3E8F1}
+.mail-kop .btn{min-height:32px;padding:0 10px;font-size:13px}
+.mail-vak{height:420px;min-height:200px;resize:vertical;overflow:hidden;display:flex;flex-direction:column}
+.mail-vak webview{flex:1 1 0;min-height:0;width:100%}
+.mail-vak .mail-laden,.mail-vak .mail-fout{margin:0;padding:12px 16px}
+.mail-vak .mail-fout{color:#a3261b}
+.mail-vak.klein{height:auto;min-height:0;resize:none}
