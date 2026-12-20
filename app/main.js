@@ -520,9 +520,10 @@ ipcMain.handle('kb-lees', (e, p) => {
 const EXACT_MAP = path.join(DATADIR, 'Boekingen voor Exact');
 let laatsteBoeking = null;
 // Inkoopboeking in Exact zelf invullen (zie exact-invullen.js). Gebruikt de laatste boeking uit de Grootboek Sorteerder.
-ipcMain.handle('exact-invullen', async (e) => {
+ipcMain.handle('exact-invullen', async (e, data) => {
   if (!win || e.sender !== win.webContents) return { fout: 'niet toegestaan' };
-  if (!laatsteBoeking) return { fout: 'Er is nog geen gesorteerde factuur.' };
+  const boeking = data ? require('./exact.js').schoon(data) : laatsteBoeking;
+  if (!boeking || !boeking.regels.length) return { fout: 'Er is nog geen gesorteerde factuur.' };
   const { webContents } = require('electron');
   let frame = null;
   for (const wc of webContents.getAllWebContents()) {
@@ -532,7 +533,7 @@ ipcMain.handle('exact-invullen', async (e) => {
   }
   if (!frame) return { fout: 'Open in Exact eerst een nieuwe, lege inkoopboeking.' };
   try {
-    const r = await frame.executeJavaScript(require('./exact-invullen.js')(laatsteBoeking), true);
+    const r = await frame.executeJavaScript(require('./exact-invullen.js')(boeking), true);
     log('exact-invullen:', r && r.fout ? 'geweigerd' : 'ingevuld', r && r.meldingen ? r.meldingen.length + ' meldingen' : '');
     return r || { fout: 'Geen antwoord van Exact.' };
   } catch (err) {

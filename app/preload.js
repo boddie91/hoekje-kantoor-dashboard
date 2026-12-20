@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld('hoekje', {
   exactBestanden: (d) => ipcRenderer.invoke('exact-bestanden', d),
   exactSleep: (p) => ipcRenderer.send('exact-sleep', p),
   exactMeten: () => ipcRenderer.invoke('exact-meten'),
-  exactInvullen: () => ipcRenderer.invoke('exact-invullen'),
+  exactInvullen: (d) => ipcRenderer.invoke('exact-invullen', d),
   opWwAanbod: (cb) => ipcRenderer.on('ww-aanbod', (e, d) => cb(d)),
   wwAntwoord: (id, keuze) => ipcRenderer.invoke('ww-antwoord', id, keuze),
   wwLijst: () => ipcRenderer.invoke('ww-lijst'),

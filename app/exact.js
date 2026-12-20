@@ -29,6 +29,7 @@ function schoon(d) {
     omschrijving: [leverancier, referentie].filter(Boolean).join(' '),
     factuurdatum: datumNL(tekst(d && d.factuurdatum, 20)),
     netto: getal(d && d.netto),
+    totaalIncl: d && typeof d.totaalIncl === 'number' && isFinite(d.totaalIncl) ? Math.round(d.totaalIncl * 100) / 100 : null,
     nietHerkend: Math.max(0, Math.floor(Number(d && d.nietHerkend) || 0)),
     regels,
   };

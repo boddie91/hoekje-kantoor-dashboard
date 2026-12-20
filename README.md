@@ -86,6 +86,12 @@ Weigert een boeking waar al iets in staat. Klikt nooit op Opslaan. Veldnamen uit
 de categorie "Verwerkt in betaalbestand" (`mail-categorie`: GET categories, PATCH met de categorie erbij; vereist Mail.ReadWrite).
 Rijen van vóór v0.18 en zelf toegevoegde pdf's hebben geen mail-id.
 
+**Klaar voor Exact (v0.19, `app/klaarzetten.js`)**: bij opstarten (na 25 s) en elke 30 min `mail-facturen` (30 dagen, daarna 14);
+pdf-bijlagen waarvan afzender/onderwerp een leveranciersnaam uit de Sorteerder bevat, worden gesorteerd met `window.grootboekSorteerPdf(b64, naam, afzender)`
+in de Sorteerder-webview (nieuwste regels uit localStorage, scherm verandert niet). Lijst bovenin het vak van de Sorteerder: "Zet in Exact"
+(sorteert eerst opnieuw; weigert bij niet-herkende regels), pdf los slepen (bijlage), "Openen" in de Sorteerder. Ontdubbeld op leverancier + factuurnummer.
+Invullen: koppel = `totaalIncl` van de factuur (`extractTotaalIncl`), anders regels + Exact-btw; na het invullen controle per regel op btw-code en bedrag.
+
 **To-do (v0.8, `app/todo.js`)**: rechterkolom op het overzicht. Eigen taken (tekst + optionele datum, afvinken, verwijderen;
 afgeronde taken een week zichtbaar) en automatische taken uit Betalen (facturen te betalen met eerste uitvoerdatum,
 betaalbestand nog tekenen, fout in de mailkoppeling) en de reservekopie. Een automatische taak afvinken verbergt hem tot

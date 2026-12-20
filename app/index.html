@@ -98,6 +98,12 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg>
               </button>
             </div>
+            <details class="klaar" id="klaarLijst" open>
+              <summary><strong>Klaar voor Exact (<span id="klaarTel">0</span>)</strong>
+                <span class="small" id="klaarStatus" role="status"></span>
+                <button class="btn small-btn" id="klaarZoek" title="Nu in je mail zoeken naar nieuwe facturen">Nu zoeken</button></summary>
+              <ul id="klaarItems"></ul>
+            </details>
             <div class="gb-exact" id="gbExact" hidden>
               <div class="grow">
                 <strong id="gbExactTitel">Boeking klaar voor Exact</strong>
@@ -387,5 +393,6 @@
 <script src="transacties.js"></script>
 <script src="klembord.js"></script>
 <script src="todo.js"></script>
+<script src="klaarzetten.js"></script>
 </body>
 </html>

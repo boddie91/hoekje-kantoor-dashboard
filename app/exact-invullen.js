@@ -56,10 +56,22 @@ module.exports = (d) => `(async (d) => {
       if (!$(p + 'GLAccount_alt')) { meldingen.push('Regel ' + (i + 1) + ' kon niet worden toegevoegd'); break; }
     }
     await zoek(p + 'GLAccount_alt', r.grootboek, 'Grootboek');
+    await wacht(800); // Exact zet na het grootboek soms zelf een standaard-btw-code; die eerst laten landen
     await zet(p + 'Description', d.omschrijving);
     if (r.btw) await zoek(p + 'VATCode_alt', r.btw, 'Btw-code');
+    await wacht(400);
     await zet(p + 'AmountFCDisplay', nl(r.bedrag));
-    await wacht(500);
+    await wacht(700);
+  }
+  // Controle: heeft Exact een btw-code of bedrag later nog veranderd? Dan opnieuw zetten (bedrag opnieuw = btw opnieuw berekenen).
+  await wacht(1000);
+  for (let i = 0; i < d.regels.length; i++) {
+    const r = d.regels[i], p = 'grd_r' + i + '_';
+    const code = $(p + 'VATCode_alt'), bedrag = $(p + 'AmountFCDisplay');
+    let opnieuw = false;
+    if (r.btw && code && code.value.trim() !== r.btw) { await zoek(p + 'VATCode_alt', r.btw, 'Btw-code'); await wacht(400); opnieuw = true; }
+    if (bedrag && Math.abs(leesNL(bedrag.value) - r.bedrag) > 0.005) opnieuw = true;
+    if (opnieuw) { await zet(p + 'AmountFCDisplay', nl(r.bedrag)); await wacht(700); }
   }
   // 4. Factuurbedrag (incl. btw) in de kop = regels + btw die Exact zelf heeft berekend, als het nog leeg is.
   await wacht(800);
@@ -69,7 +81,11 @@ module.exports = (d) => `(async (d) => {
     btw += leesNL($('grd_r' + i + '_AmountVAT') && $('grd_r' + i + '_AmountVAT').value);
   }
   const kop = $('AmountFCHeader');
-  let factuurbedrag = null;
-  if (kop && !leesNL(kop.value) && netto) { factuurbedrag = Math.round((netto + btw) * 100) / 100; await zet('AmountFCHeader', nl(factuurbedrag)); }
-  return { meldingen, regels: d.regels.length, factuurbedrag, btw: Math.round(btw * 100) / 100 };
+  const berekend = Math.round((netto + btw) * 100) / 100;
+  // Kop = het bedrag dat op de factuur staat (incl. btw). Zo laat Exact zelf zien of de btw klopt.
+  const factuurbedrag = d.totaalIncl || berekend;
+  if (kop && !leesNL(kop.value) && netto) await zet('AmountFCHeader', nl(factuurbedrag));
+  const verschil = d.totaalIncl ? Math.round((d.totaalIncl - berekend) * 100) / 100 : null;
+  if (verschil && Math.abs(verschil) >= 0.02) meldingen.push('Exact komt op € ' + nl(berekend) + ' (btw € ' + nl(btw) + '), de factuur op € ' + nl(d.totaalIncl) + ': controleer de btw-codes');
+  return { meldingen, regels: d.regels.length, factuurbedrag, uitFactuur: !!d.totaalIncl, btw: Math.round(btw * 100) / 100 };
 })(${JSON.stringify(d)})`;

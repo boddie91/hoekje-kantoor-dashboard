@@ -182,6 +182,15 @@ select{height:40px;padding:0 10px;border:1px solid #C4CCD6;border-radius:8px;bac
 .update.ww{border-color:#2456C8;background:#F0F4FC;font-weight:500}
 .ww-lijst{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .ww-lijst li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border:1px solid #D8DEE6;border-radius:8px}
+.klaar{border-bottom:1px solid #E4E8EE;max-height:45%;overflow:auto;flex:0 0 auto}
+.klaar summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 8px 6px 16px;cursor:pointer;font-size:14px}
+.klaar summary .small{flex:1 1 auto}
+.klaar ul{list-style:none;margin:0;padding:0 8px 8px 16px;display:flex;flex-direction:column;gap:6px}
+.klaar-li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 6px 6px 10px;border:1px solid #D8DEE6;border-radius:8px;background:#fff}
+.klaar-li .grow{display:flex;flex-direction:column;min-width:160px;flex:1 1 160px}
+.klaar-li .warn{color:#B34D4D;font-weight:600}
+.klaar-li .ok{color:#3D6B5C;font-weight:600}
+.klaar-li.gedaan{opacity:.65}
 .panel.flash{outline:3px solid #2456C8;outline-offset:2px;transition:outline-color .3s}
 
 /* Rechterkolom: to do, Grootboek, rekenmachine + muziek naast elkaar */

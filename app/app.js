@@ -368,18 +368,22 @@ async function exactBijwerken() {
 }
 const bedragNL = (n) => Number(n || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 setInterval(exactBijwerken, 1500);
+// Inkoopboeking in Exact invullen (data: uitkomst van de Sorteerder; leeg = de factuur die nu in de Sorteerder open is).
+// Geeft true als het invullen gelukt is (ook met meldingen).
+async function vulExactIn(data) {
+  const r = await window.hoekje.exactInvullen(data);
+  if (r.fout) { toast(r.fout, true); return false; }
+  const bedrag = r.factuurbedrag ? ` Factuurbedrag € ${bedragNL(r.factuurbedrag)}${r.uitFactuur ? ' (van de factuur)' : ' (berekend: vergelijk met de factuur)'}.` : '';
+  toast(r.meldingen.length ? 'Ingevuld, maar let op: ' + r.meldingen.join('; ') + '.' + bedrag
+    : `Ingevuld in Exact (${r.regels} regel${r.regels === 1 ? '' : 's'}).${bedrag} Controleer en klik zelf op Opslaan.`, r.meldingen.length > 0);
+  return true;
+}
 $('#gbExactInvullen').onclick = async () => {
   const knop = $('#gbExactInvullen');
   knop.disabled = true;
   knop.textContent = 'Bezig met invullen…';
   try {
-    const r = await window.hoekje.exactInvullen();
-    if (r.fout) toast(r.fout, true);
-    else {
-      const extra = r.factuurbedrag ? ` Factuurbedrag incl. btw € ${bedragNL(r.factuurbedrag)}: vergelijk met de factuur.` : '';
-      toast(r.meldingen.length ? 'Ingevuld, maar let op: ' + r.meldingen.join('; ') + '.' + extra
-        : `Ingevuld in Exact (${r.regels} regel${r.regels === 1 ? '' : 's'}).${extra} Controleer en klik zelf op Opslaan.`, r.meldingen.length > 0);
-    }
+    if (await vulExactIn() && exactPaden && typeof kzMarkeerIngevuld === 'function') kzMarkeerIngevuld({ leverancier: exactPaden.leverancier, factuurnummer: exactPaden.referentie });
   } finally { knop.disabled = false; knop.textContent = 'Invullen in Exact'; }
 };
 for (const [id, soort] of [['#gbExactPdf', 'pdf']]) {
